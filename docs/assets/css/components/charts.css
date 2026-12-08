@@ -1,0 +1,382 @@
+/* ==========================================================================================
+   Chart components: bar-chart, distribution, weights-chart, kpis.
+   Loaded once by the components themselves (see ensureChartCss() in components/bar-chart.js).
+   Colours come only from the tokens of site.css; per-mark colours are passed in as --c.
+   Every chart is its own size container, so the layout follows the block width, not the window.
+   ========================================================================================== */
+
+.chx { container-type: inline-size; position: relative; }
+.chx .ui-toolbar { margin-bottom: 12px; }
+.chx-note {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.chx-note + .chx-note { margin-top: 4px; }
+.chx-note strong { color: var(--text-2); font-weight: 600; }
+.chx-note .mx-term { color: var(--text-2); }
+
+/* small legend of marks (reference line, Upper Bound marker, error bars) */
+.chx-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: -4px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chx-key { display: inline-flex; align-items: center; gap: 6px; }
+.chx-key-line { width: 18px; height: 0; border-top: 2px dashed var(--c, var(--tm)); }
+.chx-key-dia { width: 9px; height: 9px; transform: rotate(45deg); background: var(--c, var(--ub)); border-radius: 1px; }
+.chx-key-err { width: 18px; height: 8px; position: relative; }
+.chx-key-err::before { content: ''; position: absolute; left: 1px; right: 1px; top: 3.5px; border-top: 1.5px solid var(--text-2); }
+.chx-key-err::after { content: ''; position: absolute; inset: 0 0 0 0; border-left: 1.5px solid var(--text-2); border-right: 1.5px solid var(--text-2); }
+.chx-key-sw { width: 11px; height: 11px; border-radius: 3px; background: var(--c); }
+
+/* ---- bar panels ------------------------------------------------------------------------------ */
+.chx-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 28px; }
+@container (min-width: 760px) {
+  .chx-panels--multi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.chx-panel { min-width: 0; container-type: inline-size; }
+.chx-panel-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font: 600 13.5px / 1.3 var(--font-display);
+  color: var(--text);
+}
+.chx-panel-title .chx-sub { font: 400 12px var(--font-sans); color: var(--muted); }
+.chx-panel-title button {
+  all: unset;
+  cursor: pointer;
+  border-bottom: 1px dotted var(--border-strong);
+}
+.chx-panel-title button:hover,
+.chx-panel-title button:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+
+.chx-grid {
+  --label-w: minmax(96px, 210px);
+  --row-h: 28px;
+  display: grid;
+  grid-template-columns: var(--label-w) minmax(80px, 1fr) minmax(64px, max-content);
+  column-gap: 10px;
+  align-items: stretch;
+}
+.chx-grid--wide-labels { --label-w: minmax(110px, 290px); }
+@container (max-width: 640px) {
+  .chx-grid, .chx-grid--wide-labels { --label-w: minmax(84px, 38%); column-gap: 8px; }
+}
+@container (max-width: 420px) {
+  .chx-val .chx-sd { display: none; }
+  .chx-label { font-size: 12.5px; }
+  .chx-label-text { -webkit-line-clamp: 3; }
+  .chx-tick--odd { display: none; }
+}
+.chx-row { display: contents; }
+
+.chx-label {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--row-h);
+  padding: 2px 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: right;
+  cursor: pointer;
+}
+.chx-label-text {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.chx-label .chx-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.chx-label:hover, .chx-label:focus-visible { color: var(--text); }
+.chx-label:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.chx-badge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.chx-track {
+  position: relative;
+  min-height: var(--row-h);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.chx-row:hover > .chx-track,
+.chx-row:hover > .chx-label,
+.chx-row:hover > .chx-val { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.chx-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chx-bar {
+  position: absolute;
+  top: 50%;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--c);
+  border-radius: 3px;
+  min-width: 2px;
+  transition: filter 0.12s;
+}
+.chx-bar--sub { height: 6px; border-radius: 2px; }
+.chx-row:hover .chx-bar { filter: brightness(1.08) saturate(1.05); }
+.chx-err {
+  position: absolute;
+  top: 50%;
+  height: 10px;
+  transform: translateY(-50%);
+  border-left: 1.5px solid var(--text);
+  border-right: 1.5px solid var(--text);
+  pointer-events: none;
+}
+.chx-err::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.75px);
+  border-top: 1.5px solid var(--text);
+}
+.chx-err--sub { height: 6px; }
+.chx-err--sub, .chx-err--sub::before { border-color: var(--text-2); }
+.chx-diamond {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--c, var(--ub));
+  border: 1.5px solid var(--surface);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--c, var(--ub));
+}
+.chx-dotmark {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--text-2);
+  pointer-events: none;
+}
+.chx-missing {
+  position: absolute;
+  inset: 7px 0;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 11.5px;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--na) 55%, transparent) 0 5px, transparent 5px 10px);
+}
+
+.chx-val {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: var(--row-h);
+  font: 500 12px var(--font-mono);
+  color: var(--text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chx-val .chx-sd { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.chx-val--muted { color: var(--muted); }
+.chx-val--good { color: var(--good); }
+.chx-val--bad { color: var(--bad); }
+
+/* gridlines, reference line and axis */
+.chx-overlay { position: relative; pointer-events: none; z-index: 0; }
+.chx-track, .chx-label, .chx-val { z-index: 1; }
+.chx-gridline { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--grid); }
+.chx-gridline--zero { border-left-color: var(--border-strong); }
+.chx-refline { position: absolute; top: -4px; bottom: 0; border-left: 2px dashed var(--c, var(--tm)); z-index: 2; }
+.chx-reflabel {
+  position: absolute;
+  top: -20px;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  color: var(--text-2);
+  font-size: 11px;
+  white-space: nowrap;
+  background: var(--surface);
+}
+.chx-reflabel--start { transform: none; }
+.chx-reflabel--end { transform: translateX(-100%); }
+.chx-grid--has-ref { margin-top: 20px; }
+.chx-axis {
+  position: relative;
+  height: 20px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-strong);
+  font: 400 11px var(--font-mono);
+  color: var(--muted);
+}
+.chx-tick { position: absolute; top: 3px; transform: translateX(-50%); white-space: nowrap; }
+.chx-tick--start { transform: none; }
+.chx-tick--end { transform: translateX(-100%); }
+.chx-axis-title {
+  grid-column: 2 / 4;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* pinned models */
+.chx-row.is-pinned > .chx-label { color: var(--text); font-weight: 650; }
+.chx-row.is-pinned > .chx-label .chx-label-text { text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
+.chx-row.is-pinned .chx-bar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent); }
+.chx-row.is-pinned > .chx-val { font-weight: 700; }
+
+/* ---- distribution (SVG) ------------------------------------------------------------------------ */
+.dist-wrap { display: grid; grid-template-columns: minmax(84px, 200px) minmax(0, 1fr) max-content; column-gap: 10px; }
+@container (max-width: 520px) {
+  .dist-wrap { grid-template-columns: minmax(78px, 34%) minmax(0, 1fr); column-gap: 6px; }
+  .dist-wrap .dist-stats { display: none; }
+  .dist-wrap .chx-label-text { -webkit-line-clamp: 3; }
+}
+.dist-labels, .dist-stats { display: flex; flex-direction: column; }
+.dist-labels .chx-label { height: var(--dist-row); min-height: 0; }
+.dist-stats .chx-val { height: var(--dist-row); min-height: 0; }
+.dist-stats .chx-head, .dist-labels .chx-head { height: var(--dist-top); }
+.dist-plot { position: relative; min-width: 0; }
+.dist-plot svg { display: block; width: 100%; overflow: visible; }
+.dist-plot .d-grid { stroke: var(--grid); stroke-width: 1; }
+.dist-plot .d-axis { stroke: var(--border-strong); stroke-width: 1; }
+.dist-plot .d-tick { fill: var(--muted); font: 400 11px var(--font-mono); }
+.dist-plot .d-ref { stroke: var(--tm); stroke-width: 2; stroke-dasharray: 5 4; }
+.dist-plot .d-reflabel { fill: var(--text-2); font: 400 11px var(--font-sans); }
+.dist-plot .d-rowbg { fill: transparent; }
+.dist-plot .d-row:hover .d-rowbg { fill: color-mix(in srgb, var(--accent) 6%, transparent); }
+.dist-plot .d-box { stroke-width: 1.5; cursor: pointer; }
+.dist-plot .d-whisker { stroke-width: 1.5; }
+.dist-plot .d-median { stroke: var(--text); stroke-width: 2.5; }
+.dist-plot .d-mean { fill: var(--surface); stroke: var(--text); stroke-width: 1.5; }
+.dist-plot .d-violin { stroke-width: 1.2; cursor: pointer; }
+.dist-plot .d-pt { cursor: pointer; }
+.dist-plot .d-pt:hover { stroke: var(--text); stroke-width: 1.5; }
+.dist-plot .d-row.is-pinned .d-box,
+.dist-plot .d-row.is-pinned .d-violin { stroke: var(--accent); stroke-width: 2.5; }
+.dist-labels .chx-label.is-pinned { color: var(--text); font-weight: 650; }
+.dist-labels .chx-label.is-pinned .chx-label-text { text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
+
+/* ---- weights chart ------------------------------------------------------------------------------- */
+.wts .chx-grid { --row-h: 40px; }
+.wts .chx-track { min-height: var(--row-h); }
+
+/* ---- KPI cards ------------------------------------------------------------------------------------ */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 14px 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.kpi::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--c, var(--accent));
+}
+.kpi:hover { border-color: var(--border-strong); box-shadow: var(--shadow-2); }
+.kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kpi.is-pinned { box-shadow: 0 0 0 2px var(--accent); }
+.kpi-label { color: var(--text-2); font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.kpi-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; }
+.kpi-num {
+  font: 600 30px / 1.05 var(--font-display);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.kpi-sd { font: 400 13px var(--font-mono); color: var(--muted); }
+.kpi-meta { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.kpi-meta .mx-term { color: var(--text-2); }
+.kpi-delta { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); }
+.kpi-delta strong { font: 600 12.5px var(--font-mono); }
+.kpi-delta--good strong { color: var(--good); }
+.kpi-delta--bad strong { color: var(--bad); }
+.kpi-delta--flat strong { color: var(--text-2); }
+.kpi-missing { font: 500 15px / 1.3 var(--font-sans); color: var(--muted); padding: 6px 0 2px; }
+.kpi-mini {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 46px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.kpi-mini-col { display: flex; flex-direction: column; align-items: stretch; gap: 3px; height: 100%; min-width: 0; cursor: pointer; }
+.kpi-mini-bar-wrap { position: relative; flex: 1; border-bottom: 1px solid var(--border-strong); }
+.kpi-mini-bar {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--c, var(--accent));
+  opacity: 0.85;
+}
+.kpi-mini-col:hover .kpi-mini-bar { opacity: 1; }
+.kpi-mini-na {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  bottom: 0;
+  height: 60%;
+  border-radius: 2px 2px 0 0;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--na) 70%, transparent) 0 3px, transparent 3px 6px);
+}
+.kpi-mini-lab { font: 500 10px var(--font-mono); color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* KPI: how far from Train Mean (0%) to the Upper Bound (100%) - kpis `gap: true` */
+.kpi-gap { display: flex; flex-direction: column; gap: 4px; cursor: help; }
+.kpi-gap-track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tm) 40%, var(--surface-2)), color-mix(in srgb, var(--ub) 40%, var(--surface-2)));
+  overflow: hidden;
+}
+.kpi-gap-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--c, var(--accent)); }
+.kpi-gap-text { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.kpi-gap-text strong { color: var(--text); font: 600 12.5px var(--font-mono); }
+.kpi-gap.is-neg .kpi-gap-text strong { color: var(--bad); }
+.kpi-gap.is-missing { cursor: help; }

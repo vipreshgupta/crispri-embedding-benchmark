@@ -1,0 +1,138 @@
+/* ==========================================================================================
+   Styles of the analysis blocks contrast-table, group-table and xy-scatter.
+   Loaded once by those components (a <link data-analysis-css> added on first use). Every colour comes
+   from the tokens of site.css, so light and dark themes work without changes here.
+   ========================================================================================== */
+
+/* shared table ------------------------------------------------------------------------------ */
+.an-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+.an-table th,
+.an-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.an-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.an-table thead th.an-left { text-align: left; }
+.an-table thead th .an-sub { display: block; color: var(--muted); font-weight: 500; font-size: 11px; }
+.an-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  text-align: left;
+  font-weight: 500;
+  min-width: 150px;
+}
+.an-table tbody tr:hover th,
+.an-table tbody tr:hover td { background-color: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.an-table tbody tr:hover th { background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
+.an-table tr.is-pinned th { box-shadow: inset 3px 0 0 var(--accent); }
+.an-table .an-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.an-table .is-mean { border-left: 2px solid var(--border-strong); border-right: 2px solid var(--border-strong); }
+.an-muted { color: var(--muted); }
+
+/* contrast-table ------------------------------------------------------------------------------ */
+.an-contrast-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; }
+.an-contrast-name .an-minus { color: var(--muted); font-weight: 600; }
+.an-contrast-name .mx-term { white-space: nowrap; }
+.an-contrast-note { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.an-ci-cell {
+  min-width: 108px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.an-ci-cell .an-diff { display: block; font-size: 13px; font-weight: 600; }
+.an-ci-cell .an-ci { display: block; margin-top: 1px; font-size: 10.5px; opacity: 0.85; }
+.an-ci-cell.is-neutral { color: var(--text-2); }
+.an-ci-cell.is-na { color: var(--muted); font-family: inherit; font-size: 11px; }
+.an-ci-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.an-ci-bar {
+  position: relative;
+  display: block;
+  height: 6px;
+  margin: 4px auto 0;
+  width: 84px;
+}
+.an-ci-bar .an-zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: currentColor; opacity: 0.45; }
+.an-ci-bar .an-whisker { position: absolute; top: 2px; height: 2px; background: currentColor; opacity: 0.8; border-radius: 1px; }
+.an-ci-bar .an-point { position: absolute; top: 0; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: currentColor; }
+.an-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--text-2); font-size: var(--fs-xs); }
+.an-legend .an-chip { display: inline-block; width: 14px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -2px; border: 1px solid var(--border); }
+
+/* group-table --------------------------------------------------------------------------------- */
+.an-section-title { margin: 18px 0 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.an-section-title:first-of-type { margin-top: 4px; }
+.an-group-name { display: inline-block; max-width: 260px; white-space: normal; }
+.an-group-name.is-unclear { color: var(--muted); font-style: italic; }
+.an-gain {
+  display: grid;
+  grid-template-columns: 54px 96px;
+  align-items: center;
+  gap: 6px;
+  justify-content: end;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.an-gain .an-gain-num { text-align: right; }
+.an-gain-bar { position: relative; height: 12px; }
+.an-gain-bar .an-zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--border-strong); }
+.an-gain-bar .an-fill { position: absolute; top: 2px; height: 8px; border-radius: 2px; opacity: 0.85; }
+.an-gain-bar .an-whisker { position: absolute; top: 5px; height: 2px; background: var(--text-2); opacity: 0.7; }
+.an-rho { margin: 8px 0 0; color: var(--text-2); font-size: var(--fs-sm); }
+.an-rho strong { font-family: var(--font-mono); }
+.an-genes { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 0; }
+.an-gene-row { display: grid; grid-template-columns: minmax(70px, 1fr) repeat(3, 64px); gap: 2px 8px; align-items: center; font-size: 12.5px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.an-gene-row.is-head { color: var(--muted); font-size: 11px; font-weight: 600; }
+.an-gene-row .an-num { font-family: var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* xy-scatter ---------------------------------------------------------------------------------- */
+.an-xy-plot { width: 100%; height: 420px; }
+.an-rho-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.an-rho-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 92px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.an-rho-chip strong { color: var(--text); font-family: var(--font-mono); font-size: 13px; }
+.an-rho-chip .an-sub { color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; }
+.an-rho-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.an-rho-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@media (max-width: 560px) {
+  .an-xy-plot { height: 340px; }
+  .an-table tbody th { min-width: 118px; }
+  .an-group-name { max-width: 150px; }
+  .an-gain { grid-template-columns: 48px 64px; }
+}

@@ -1,0 +1,193 @@
+/*
+ * Styles of the `scatter-explorer` block (UMAP explorer) and of the `gene` / `space` details panels
+ * (components/scatter-explorer.js, components/details-gene.js). Injected once by either module.
+ * Colours come only from the theme tokens of site.css, so light and dark both work.
+ */
+
+/* ---- block layout ------------------------------------------------------------------------------ */
+.sx { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sx-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.sx-controls .ui-field { max-width: 100%; }
+.sx-controls .ui-select-wrap { max-width: min(300px, 100%); }
+.sx-sub { display: contents; }
+.sx-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sx-tools .ui-search { flex: 1 1 220px; max-width: 320px; }
+.sx-tools .ui-search-input { width: 100%; }
+.sx-tools .spacer { flex: 1; }
+.sx-msg:empty { display: none; }
+
+/* ---- legend ------------------------------------------------------------------------------------ */
+.sx-legend { display: flex; flex-direction: column; gap: 6px; min-height: 24px; }
+.sx-legend-head { color: var(--muted); font-size: 12px; }
+.sx-legend-items { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+.sx-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 7px 3px 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, opacity 0.12s, border-color 0.12s;
+}
+.sx-leg:hover { background: var(--surface-2); color: var(--text); }
+.sx-leg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sx-leg.is-on { border-color: var(--border-strong); background: var(--surface-2); color: var(--text); }
+.sx-leg.is-faded { opacity: 0.42; }
+.sx-leg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34ch; }
+.sx-leg-n { color: var(--muted); font-family: var(--font-mono); font-size: 11.5px; }
+.sx-sym { flex: none; width: 12px; height: 12px; overflow: visible; }
+
+/* continuous colour scale */
+.sx-scale {
+  display: inline-grid;
+  grid-template-columns: auto minmax(120px, 260px) auto;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.sx-scale:hover { background: var(--surface-2); }
+.sx-scale-bar { height: 10px; border-radius: 5px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+.sx-scale-end { font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; }
+.sx-scale-cap { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.sx-na { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+
+/* ---- plots ----------------------------------------------------------------------------------- */
+.sx-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.sx.is-compare .sx-panels { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.sx-panel {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.sx-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sx-panel-title[hidden] { display: none; }
+.sx-panel-title .link-btn { font-weight: 600; }
+.sx-plot { width: 100%; height: 560px; }
+.sx.is-compare .sx-plot { height: 470px; }
+@media (max-width: 719px) {
+  .sx-plot,
+  .sx.is-compare .sx-plot { height: 390px; }
+  .sx-tools .ui-search { max-width: none; }
+}
+
+/* selection summary and caption under the plot */
+.sx-sel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.sx-sel[hidden] { display: none; }
+.sx-sel strong { color: var(--text); }
+.sx-sel-key { display: inline-flex; align-items: center; gap: 6px; }
+.sx-caption { margin: 0; color: var(--muted); font-size: 12.5px; }
+.sx-caption .num { font-family: var(--font-mono); }
+
+/* ---- details panels (gene / space) ---------------------------------------------------------- */
+.dg-facts dd .sub { color: var(--muted); font-size: 12.5px; }
+.dg-nb {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.dg-nb-head { color: var(--muted); font-size: 12px; font-weight: 600; }
+.dg-nb ol { margin: 0; padding: 0; list-style: none; counter-reset: nb; }
+.dg-nb li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  counter-increment: nb;
+  font-size: 13.5px;
+}
+.dg-nb li::before {
+  content: counter(nb);
+  min-width: 1.4em;
+  color: var(--muted);
+  font: 11px var(--font-mono);
+  text-align: right;
+}
+.dg-nb li.is-shared { background: var(--accent-soft); }
+.dg-nb li.is-shared .link-btn { font-weight: 600; }
+.dg-nb .link-btn { font-style: italic; }
+.dg-nb-sum { margin-top: 8px; color: var(--text-2); font-size: 13px; }
+.dg-nb-sum .mark { padding: 0 5px; border-radius: 4px; background: var(--accent-soft); }
+
+.dg-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.dg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dg-table th,
+.dg-table td { padding: 5px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.dg-table thead th { background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.dg-table thead th.num { white-space: normal; line-height: 1.25; vertical-align: bottom; }
+.dg-table thead .link-btn { color: var(--text-2); font-weight: 600; text-decoration-style: dotted; }
+.dg-table th:first-child,
+.dg-table td:first-child { padding-left: 10px; }
+.dg-table td .link-btn { line-height: 1.3; }
+.dg-table tbody tr:last-child td { border-bottom: 0; }
+.dg-table .num { text-align: right; font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dg-table td.num.is-better { color: var(--good); }
+.dg-table td.num.is-worse { color: var(--bad); }
+.dg-table td.dg-muted { color: var(--muted); background: none; }
+.dg-table td.num[tabindex] { cursor: pointer; }
+.dg-table td.num:hover { background: var(--surface-2); }
+.dg-table tr.is-ref td { background: color-mix(in srgb, var(--tm) 14%, transparent); }
+.dg-table tr.is-pinned td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.dg-table .dg-model { display: inline-flex; align-items: center; gap: 6px; max-width: 150px; }
+.dg-table .dg-model .link-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--text); }
+.dg-table .dg-model .link-btn:hover { text-decoration: underline; }
+.dg-table .dg-model .icon { width: 13px; height: 13px; color: var(--accent); }
+.dg-sup { margin-left: 2px; color: var(--warn); font-size: 10.5px; vertical-align: super; }
+.dg-flag {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font: 600 10.5px / 1.6 var(--font-mono);
+}
+.dg-foot { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.dg-foot p { margin: 0 0 3px; }
+.dg-sel { margin-top: 2px; }
+.dg-sel .ui-select { max-width: 100%; }
+.dg-rank { color: var(--muted); font-size: 12px; }
+
+/* phones: the map first, its legend after it (UX review A3) */
+@media (max-width: 640px) {
+  .sx-panels { order: 1; }
+  .sx-sel { order: 2; }
+  .sx-legend { order: 3; }
+  .sx-caption { order: 4; }
+}

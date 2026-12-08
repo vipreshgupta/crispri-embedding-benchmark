@@ -1,0 +1,230 @@
+/* Details drawer: the model, metric, result (cell) and cell-line views of
+   assets/js/components/details-entities.js. Only theme tokens from site.css are used, so both themes work.
+   Every class starts with "dx-". */
+
+/* ---- head: colour strip + kind / value -------------------------------------------------------- */
+.dx-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 2px 0 2px 12px;
+  border-left: 4px solid var(--dx-colour, var(--accent));
+  border-radius: 2px;
+}
+.dx-head-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.dx-head-main > .prose > :last-child { margin-bottom: 0; }
+.dx-head-kind { color: var(--text-2); font-size: 13.5px; font-weight: 600; }
+.dx-head-sub { color: var(--muted); font-size: 13px; }
+.dx-head .dvalue { line-height: 1.1; }
+.dx-question { color: var(--text); font: 500 15px / 1.4 var(--font-display); }
+
+.dx-lead { color: var(--text); }
+.dx-lead > p:first-child { margin-top: 0; }
+
+/* ---- pills (badges, chips) -------------------------------------------------------------------- */
+.dx-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.dx-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dx-pill--accent { border-color: transparent; background: var(--accent-soft); color: var(--accent-strong); }
+.dx-pill--good { border-color: transparent; background: var(--good-soft); color: var(--good); }
+.dx-pill--bad { border-color: transparent; background: var(--bad-soft); color: var(--bad); }
+.dx-pill--warn { border-color: transparent; background: var(--warn-soft); color: var(--warn); }
+.dx-pill--ub { border-color: color-mix(in srgb, var(--ub) 45%, transparent); background: color-mix(in srgb, var(--ub) 12%, transparent); color: var(--text); }
+.dx-pill--tm { border-color: color-mix(in srgb, var(--tm) 45%, transparent); background: color-mix(in srgb, var(--tm) 12%, transparent); color: var(--text); }
+
+/* ---- text bits ---------------------------------------------------------------------------------- */
+.dx-hint { margin: -2px 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.dx-foot { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.dx-text { margin: 0 0 10px; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.dx-subhead { margin: 14px 0 8px; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.dx-note-text { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.dx-muted { color: var(--muted); }
+.dx-warn-text { color: var(--warn); font-weight: 600; }
+.dx-rank { margin: 0; color: var(--text-2); font-size: 14px; }
+.dx-rank strong { color: var(--text); }
+.dx-notes p { margin: 0 0 8px; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+.dx-notes p:last-child { margin-bottom: 0; }
+.dx-notes p.dx-muted { color: var(--muted); font-size: 12.5px; }
+.dx-base { margin-bottom: 10px; font-size: 14px; color: var(--text-2); }
+.dx-tm { box-shadow: inset 0 -2px 0 var(--tm); }
+.dx-ub { box-shadow: inset 0 -2px 0 var(--ub); }
+
+/* ---- actions ------------------------------------------------------------------------------------- */
+.dx-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsec .dlinks { gap: 6px 18px; font-size: 14px; }
+.dsec .dx-actions { margin-top: 12px; }
+.dx-more { margin-top: 10px; }
+
+/* ---- values (mean ± SD) ------------------------------------------------------------------------- */
+.dx-val { display: inline-flex; align-items: baseline; gap: 5px; font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.dx-val-mean { color: var(--text); font-weight: 600; }
+.dx-val-sd { color: var(--muted); font-size: 11.5px; }
+.dx-val--compact { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.25; position: relative; }
+.dx-one { margin-left: 1px; color: var(--warn); font: 600 10px var(--font-sans); cursor: help; }
+.dx-val.is-interactive { border-radius: 4px; outline-offset: 2px; }
+.dx-val.is-interactive:hover .dx-val-mean { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.dx-diff { font: 600 13px var(--font-mono); color: var(--text-2); white-space: nowrap; }
+.dx-diff.is-good { color: var(--good); }
+.dx-diff.is-bad { color: var(--bad); }
+
+/* ---- compact tables ------------------------------------------------------------------------------- */
+.dx-table-wrap { margin: 0 -2px; overflow-x: auto; }
+.dx-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dx-table th,
+.dx-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.dx-table thead th {
+  padding-top: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dx-table tbody th { font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.dx-table .num { text-align: right; }
+.dx-table tbody tr:last-child > * { border-bottom: 0; }
+.dx-table .dx-col-all { background: var(--surface-2); }
+.dx-table--headline tbody th { min-width: 92px; }
+.dx-table--headline th:first-child,
+.dx-table--headline td:first-child { padding-left: 2px; }
+.dx-table .link-btn { font-size: 13px; }
+
+/* ---- settings rows -------------------------------------------------------------------------------- */
+.dx-set { display: flex; flex-direction: column; }
+.dx-set-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.dx-set-row:first-child { padding-top: 0; }
+.dx-set-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.dx-set-line { color: var(--text); font-size: 13.5px; font-weight: 600; padding-top: 2px; }
+.dx-set-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.dx-set-text { color: var(--text-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* ---- horizontal bars (weights, overlap) ---------------------------------------------------------- */
+.dx-bars { display: flex; flex-direction: column; gap: 4px; }
+.dx-bar-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 38%) minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.dx-bar-row.is-interactive:hover { background: var(--surface-2); }
+.dx-bar-label { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-bar-track { position: relative; height: 10px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.dx-bar { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--dx-colour, var(--accent)); }
+.dx-bar-value { color: var(--text-2); font: 500 12px var(--font-mono); text-align: right; }
+
+/* ---- top 5 ------------------------------------------------------------------------------------------- */
+.dx-top { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.dx-top-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+.dx-top-row.is-interactive:hover { background: var(--surface-2); }
+.dx-top-rank { color: var(--muted); font: 600 12px var(--font-mono); text-align: right; }
+.dx-top-label { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-refs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 12.5px; color: var(--text-2); }
+.dx-ref { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 6px; }
+.dx-ref.is-interactive:hover { background: var(--surface-2); }
+.dx-ref-name { display: inline-flex; align-items: center; gap: 7px; }
+
+/* ---- gap closed ------------------------------------------------------------------------------------- */
+.dx-gap { margin-top: 14px; }
+.dx-gap-text { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; color: var(--text-2); font-size: 12.5px; }
+.dx-gap-text strong { color: var(--text); font: 600 13px var(--font-mono); }
+.dx-gap-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tm) 22%, var(--surface-2)), color-mix(in srgb, var(--ub) 22%, var(--surface-2)));
+  overflow: hidden;
+}
+.dx-gap-fill { position: absolute; inset: 0 auto 0 0; background: var(--dx-colour, var(--accent)); border-radius: 4px; }
+
+/* ---- the value on each line ----------------------------------------------------------------------- */
+.dx-lines { display: flex; flex-direction: column; gap: 3px; }
+.dx-lt-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.dx-lt-row.is-interactive:hover { background: var(--surface-2); }
+.dx-lt-row.is-current { background: var(--accent-soft); }
+.dx-lt-row.is-current .dx-lt-line { color: var(--text); font-weight: 600; }
+.dx-lt-row.is-empty { opacity: 0.6; }
+.dx-lt-line { color: var(--text-2); }
+.dx-lt-track { position: relative; height: 16px; }
+.dx-lt-track::before { content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 2px; border-radius: 1px; background: var(--grid); }
+.dx-lt-base { position: absolute; top: 2px; bottom: 2px; width: 1px; background: var(--border-strong); }
+.dx-lt-bar { position: absolute; top: 3px; height: 10px; border-radius: 2px; background: var(--dx-colour, var(--accent)); opacity: 0.9; }
+.dx-lt-tick { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; border-radius: 2px; }
+.dx-lt-tick--tm { background: var(--tm); }
+.dx-lt-tick--ub { background: var(--ub); }
+.dx-lt-value { color: var(--text); font: 500 12.5px var(--font-mono); text-align: right; }
+.dx-lt-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; color: var(--text-2); font-size: 12px; }
+.dx-lt-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.dx-lt-key { display: inline-block; width: 14px; height: 8px; border-radius: 2px; background: var(--dx-colour, var(--accent)); }
+.dx-lt-key--tick { width: 3px; height: 12px; }
+.dx-lt-key--tm { background: var(--tm); }
+.dx-lt-key--ub { background: var(--ub); }
+
+/* ---- formula --------------------------------------------------------------------------------------- */
+.dx-formula {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow-x: auto;
+}
+.dx-formula .math-display { margin: 0; }
+.dx-formula .katex { font-size: 0.92em; }
+
+/* ---- cell line tiles ------------------------------------------------------------------------------ */
+.dx-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dx-tile { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.dx-tile-value { color: var(--text); font: 600 20px / 1.2 var(--font-mono); letter-spacing: -0.01em; }
+.dx-tile-label { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 480px) {
+  .dx-bar-row { grid-template-columns: minmax(84px, 40%) minmax(0, 1fr) 44px; gap: 8px; }
+  .dx-set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .dx-table th,
+  .dx-table td { padding: 6px 6px; }
+  /* the headline tables have 6 columns: tighter so all four lines fit at phone width */
+  .dx-table--headline th,
+  .dx-table--headline td { padding: 5px 3px; }
+  .dx-table--headline tbody th { min-width: 0; white-space: normal; font-size: 12px; }
+  .dx-table--headline thead th { font-size: 10.5px; }
+  .dx-table--headline .dx-val { font-size: 11.5px; }
+  .dx-table--headline .dx-val-sd { font-size: 10px; }
+  .dx-table--headline .dx-diff { font-size: 11.5px; }
+}
