@@ -1,0 +1,138 @@
+# The attention pooling network, layer by layer (fusion "attention"; also "attention_rank").
+# Format: DEVELOPER.md "diagrams". Row 1: the main path; row 0: attention scores and training;
+# row 2: the global weights and the kNN version.
+
+title: Attention pooling network
+columns: 7
+nodes:
+  - id: views
+    label: 9 embeddings
+    sub: 50-d each, missing masked
+    col: 0
+    row: 1
+    kind: input
+    info: |
+      STRING, DepMap, GenePT, PoPS, WikiCrow, Omics, ESM2, gene2vec and HyenaDNA, each z-scored and
+      reduced to 50 dimensions by PCA on the training knockdowns, then brought to the same scale. A gene
+      missing an embedding has it masked, never filled in. During training each present embedding of a
+      gene is hidden with probability 0.2 (never all of them), so the network cannot lean on one input.
+
+  - id: encoders
+    label: 9 encoders
+    sub: Linear 50→128 + ReLU
+    col: 1
+    row: 1
+    kind: model
+    info: |
+      One small network per embedding: a linear layer from 50 to 128 dimensions and a ReLU. Separate
+      encoders, because the embeddings share no coordinates. Output: one 128-d vector *e* per embedding.
+
+  - id: score
+    label: Gated attention score
+    sub: w·[tanh(A e) ⊙ sigmoid(B e)]
+    col: 2
+    row: 0
+    kind: model
+    info: |
+      A score for every gene and embedding: w · [tanh(A e) ⊙ sigmoid(B e)], with A and B linear layers
+      128→64 and w a layer 64→1 (gated attention). The score depends on the gene's own encoded vector,
+      so an embedding can count more for some genes than for others.
+
+  - id: global
+    label: Global weight
+    sub: one learned number per embedding
+    col: 2
+    row: 2
+    kind: model
+    info: |
+      One learned number per embedding, added to its score for every gene: a global preference for an
+      embedding, independent of the gene.
+
+  - id: softmax
+    label: Masked softmax
+    sub: weights α over the embeddings present
+    col: 3
+    row: 0
+    kind: process
+    info: |
+      A softmax across the embeddings the gene has (missing ones get weight 0): the attention weights α
+      are positive and sum to 1 for each gene. The learned weights turn out nearly uniform, leaning to
+      DepMap rather than STRING.
+
+  - id: pool
+    label: Weighted sum
+    sub: z = Σ α·e, 128-d
+    col: 4
+    row: 1
+    kind: process
+    info: |
+      **Attention pooling**: the fused vector *z* is the α-weighted sum of the nine encoded vectors.
+      This is not self-attention - the embeddings do not exchange information; they are only weighted
+      and added up. Dropout (0.1 or 0.3) is applied to *z* in training.
+
+  - id: head
+    label: Linear head
+    sub: 128 → 50, PCA-50 shift
+    col: 5
+    row: 1
+    kind: model
+    info: |
+      A linear layer from *z* to the predicted pseudobulk shift in the fold's 50-dimensional PCA space
+      of expression. Its bias starts at the training knockdowns' mean shift, so an untrained network
+      predicts the average knockdown. About 82,000 parameters in the whole network.
+
+  - id: cells
+    label: Predicted cells
+    sub: control cells + shift
+    col: 6
+    row: 1
+    kind: output
+    info: |
+      The predicted shift is applied to real control cells - their counts scaled gene by gene, as the
+      ridge head does - giving a set of predicted cells for Cell Eval 2.
+
+  - id: loss
+    label: Training
+    sub: MSE on pseudobulk shift
+    col: 5
+    row: 0
+    kind: note
+    info: |
+      Loss: mean squared error between predicted and real shift of each training knockdown (its cells
+      minus matched control cells of the same batch, in PCA-50 space). AdamW, learning rate 0.001, full
+      batch, up to 400 epochs, early stopping with patience 30 on the inner folds. Dropout (0.1, 0.3) ×
+      weight decay (10⁻⁴, 10⁻²) chosen by inner energy distance; the final model trains for the mean best
+      epoch of the inner folds (about 90 to 110). The identity-loss test adds an InfoNCE term to this loss.
+
+  - id: knn
+    label: kNN version
+    sub: z replaces the embedding
+    col: 5
+    row: 2
+    kind: model
+    info: |
+      The trained network's fused vector *z* is used as the gene's embedding in the benchmark's kNN head;
+      *k* is chosen together with the epoch and the other settings in the inner cross-validation.
+
+  - id: knn_cells
+    label: Real cells of neighbours
+    sub: k nearest training knockdowns in z
+    col: 6
+    row: 2
+    kind: output
+    info: |
+      Each predicted cell is a real cell of one of the *k* training knockdowns nearest in *z*. This
+      version restores the identity that the linear head loses.
+
+edges:
+  - {from: views, to: encoders, label: one each}
+  - {from: encoders, to: score, label: e}
+  - {from: encoders, to: pool, label: e}
+  - {from: score, to: softmax}
+  - {from: global, to: softmax, label: +}
+  - {from: softmax, to: pool, label: α}
+  - {from: pool, to: head, label: z}
+  - {from: head, to: cells}
+  - {from: head, to: loss, label: training}
+  - {from: pool, to: knn, label: z}
+  - {from: knn, to: knn_cells}

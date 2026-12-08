@@ -1,0 +1,132 @@
+# The transformer fusion (self-attention between the embeddings of one gene), layer by layer.
+# Format: DEVELOPER.md "diagrams". Row 1: the main path; row 0: the CLS token and the padding mask;
+# row 2: what happens inside one encoder layer.
+
+title: Transformer fusion
+columns: 7
+nodes:
+  - id: views
+    label: 9 embeddings
+    sub: 50-d each, missing masked
+    col: 0
+    row: 1
+    kind: input
+    info: |
+      The same nine preprocessed embeddings as attention pooling (z-score + PCA 50 on the training
+      knockdowns, same scale), with the same random hiding of embeddings during training.
+
+  - id: tokens
+    label: 9 tokens
+    sub: Linear 50→128 + type vector
+    col: 1
+    row: 1
+    kind: model
+    info: |
+      Each embedding becomes one token, made of its own linear layer 50→128 plus a learned "embedding type"
+      vector, so the network knows which token is STRING, which is DepMap, and so on.
+
+  - id: cls
+    label: CLS token
+    sub: learned, 128-d
+    col: 1
+    row: 0
+    kind: model
+    info: |
+      An extra learned token placed in front of the nine. It carries no input of its own; through
+      self-attention it collects information from the embedding tokens and becomes the gene's summary.
+
+  - id: sequence
+    label: 10 tokens
+    sub: CLS + 9, padding mask
+    col: 2
+    row: 1
+    kind: process
+    info: |
+      The CLS token and the nine embedding tokens form one sequence per gene. Missing embeddings are
+      padding: a mask stops every token from attending to them.
+
+  - id: encoder
+    label: Encoder layer × 1-2
+    sub: pre-norm, 4 heads, FF 256
+    col: 3
+    row: 1
+    kind: model
+    info: |
+      A standard transformer encoder layer with layer normalisation before each block (pre-norm):
+      multi-head self-attention (4 heads) and a feed-forward block, each with a residual connection;
+      dropout 0.1 or 0.3. One or two layers, chosen by the inner cross-validation (two in 34 of the 36
+      folds).
+
+  - id: attention
+    label: Self-attention
+    sub: every token attends to every other
+    col: 3
+    row: 2
+    kind: process
+    info: |
+      **Self-attention**: every token (each embedding, and CLS) looks at every other token of the same
+      gene and mixes in their information, weighted by learned query-key similarities. There is no
+      cross-attention anywhere: each prediction has only one input, the gene's embeddings.
+
+  - id: feedforward
+    label: Feed-forward
+    sub: 128 → 256 → 128
+    col: 4
+    row: 2
+    kind: process
+    info: |
+      A small two-layer network applied to every token separately (128 → 256 → 128), after the
+      attention block.
+
+  - id: cls_out
+    label: CLS output
+    sub: → LayerNorm
+    col: 4
+    row: 1
+    kind: process
+    info: |
+      Only the CLS token's output is used. It goes through a final layer normalisation and is the
+      network's fused vector (128-d).
+
+  - id: head
+    label: Linear head
+    sub: 128 → 50, PCA-50 shift
+    col: 5
+    row: 1
+    kind: model
+    info: |
+      A linear layer to the predicted pseudobulk shift in the fold's PCA-50 expression space, with its
+      bias starting at the training mean - as in attention pooling. About 332,000 parameters with two
+      layers.
+
+  - id: cells
+    label: Predicted cells
+    sub: control cells + shift
+    col: 6
+    row: 1
+    kind: output
+    info: |
+      The shift is applied to real control cells, as for the other linear-head models.
+
+  - id: training
+    label: Training
+    sub: MSE, about 75 epochs
+    col: 5
+    row: 0
+    kind: note
+    info: |
+      Same loss and optimiser as attention pooling: mean squared error on each training knockdown's
+      pseudobulk shift, AdamW (learning rate 0.001), full batch, early stopping on the inner folds; the
+      final model trains for about 75 epochs. Layers × dropout chosen by inner energy distance.
+
+edges:
+  - {from: views, to: tokens, label: one each}
+  - {from: tokens, to: sequence}
+  - {from: cls, to: sequence}
+  - {from: sequence, to: encoder}
+  - {from: encoder, to: attention, label: inside}
+  - {from: attention, to: feedforward}
+  - {from: encoder, to: cls_out}
+  - {from: cls_out, to: head}
+  - {from: head, to: cells}
+  - {from: head, to: training, label: training}

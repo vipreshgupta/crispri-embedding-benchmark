@@ -1,0 +1,1185 @@
+# Registry of everything that appears as a row on the site: single embeddings, fusions, baselines,
+# references and control runs. Edit this file to add, rename or describe a model; the data build
+# (build/build_data.py) reads `results` to find its numbers, the website reads everything else.
+#
+# Fields: id (unique, lowercase), label (shown), short (compact label), kind (single | fusion | baseline |
+# reference | control), group (colour + grouping; see `groups`), technique/head (fusion only),
+# description (one line, plain language), details (longer markdown), source, dims, variants,
+# results (where the build finds the numbers), alignment_space (id in docs/data/spaces/*.json and
+# alignment.json), lines (only if not all four), flags (secondary, experimental, hidden_in_matrix, known_issue).
+# `label` is the name shown everywhere; `short` is only for tight spaces (axis ticks) and must be a clean prefix
+# or plain shortening of the label - no cryptic abbreviations.
+
+groups:
+- id: network
+  label: Network
+  kind: single
+  colour: '#2a78d6'
+- id: text
+  label: Text
+  kind: single
+  colour: '#eb6834'
+- id: fitness
+  label: Fitness (DepMap)
+  kind: single
+  colour: '#1baf7a'
+- id: other
+  label: Other gene priors
+  kind: single
+  colour: '#6250d6'
+- id: sequence
+  label: Sequence
+  kind: single
+  colour: '#e87ba4'
+- id: early
+  label: Early fusion (merge embeddings)
+  kind: fusion
+  colour: '#2a78d6'
+- id: middle
+  label: Middle fusion (align, then merge)
+  kind: fusion
+  colour: '#1baf7a'
+- id: late
+  label: Late fusion (combine predictions)
+  kind: fusion
+  colour: '#eda100'
+- id: learned
+  label: Learned fusion (neural network)
+  kind: fusion
+  colour: '#e34948'
+- id: baseline
+  label: Baselines
+  kind: baseline
+  colour: '#eda100'
+- id: reference
+  label: References
+  kind: reference
+  colour: '#5bb8c4'
+- id: control
+  label: Control runs
+  kind: control
+  colour: '#8c949e'
+models:
+- id: string_functional
+  label: STRING functional
+  short: STRING
+  kind: single
+  group: network
+  description: Each gene's position in the STRING protein-association network (functional embedding).
+  details: |
+    STRING collects known and predicted associations between proteins. This embedding places each gene by its network
+    neighbourhood, so closely associated genes get similar vectors. It is the strongest single embedding on identity,
+    shares the most close neighbours with
+    the real responses ([[page:alignment/overview|Alignment]]), and is the anchor onto which the Procrustes fusion rotates
+    the other embeddings.
+  source: STRING v12, human (9606), functional gene embedding
+  results:
+    single_key: nested__gene__static__string_functional_9606_gene
+  dims: 512
+  alignment_space: string_functional
+- id: string_node2vec
+  label: STRING node2vec
+  short: STRING node2vec
+  kind: single
+  group: network
+  description: node2vec random-walk embedding of the STRING network.
+  source: STRING v12, human, node2vec
+  results:
+    single_key: nested__gene__static__string_node2vec_9606_gene
+- id: genept
+  label: GenePT
+  short: GenePT
+  kind: single
+  group: text
+  description: Language-model embedding of each gene's text description (GenePT).
+  source: GenePT gene embeddings
+  results:
+    single_key: nested__gene__static__genept
+- id: genept_dedup
+  label: GenePT (dedup)
+  short: GenePT dedup
+  kind: single
+  group: text
+  description: GenePT with duplicated gene entries removed.
+  details: |
+    Genes that share another gene's vector are dropped, so coverage is lower: 232 of the 1,383 knockdown genes in
+    [[line:k562]] (216 to 266 in the other lines) have no vector and are predicted by the [[model:train_mean]]
+    fallback, which pulls the scores towards Train Mean.
+  source: GenePT gene embeddings, deduplicated
+  results:
+    single_key: nested__gene__static__genept_dedup
+- id: genept_scaled
+  label: GenePT scaled
+  short: GenePT scaled
+  kind: single
+  group: text
+  description: Scaled version of the GenePT text embedding (the GenePT table used in fusion).
+  source: GenePT gene embeddings, scaled
+  results:
+    single_key: nested__gene__static__genept_scaled
+  alignment_space: genept_scaled
+- id: genept_scaled_dedup
+  label: GenePT scaled (dedup)
+  short: GenePT scaled dedup
+  kind: single
+  group: text
+  description: Scaled GenePT with duplicated gene entries removed.
+  details: |
+    Lower coverage than [[model:genept_scaled]]: 182 of the 1,383 knockdown genes in [[line:k562]] (162 to 199 in the
+    other lines) have no vector and are predicted by the [[model:train_mean]] fallback.
+  source: GenePT gene embeddings, scaled, deduplicated
+  results:
+    single_key: nested__gene__static__genept_scaled_dedup
+- id: wikicrow
+  label: WikiCrow
+  short: WikiCrow
+  kind: single
+  group: text
+  description: Embedding of each gene's WikiCrow article (machine-written gene summaries).
+  details: |
+    Not every gene has an article: 113 of the 1,383 knockdown genes in [[line:k562]] (104 to 122 in the other lines)
+    have no vector and are predicted by the [[model:train_mean]] fallback.
+  source: WikiCrow gene articles
+  results:
+    single_key: nested__gene__static__wikicrow
+  alignment_space: wikicrow
+- id: bert_base
+  label: BERT base
+  short: BERT base
+  kind: single
+  group: text
+  description: BERT base (uncased) embedding of the gene's text; pooling chosen per fold.
+  source: BERT base uncased
+  results:
+    single_key: nested__gene__text__bert_base_uncased
+  variants: pooling (cls, mean, max, min, last) chosen in the inner cross-validation
+- id: minilm
+  label: MiniLM-L6
+  short: MiniLM
+  kind: single
+  group: text
+  description: MiniLM-L6-v2 sentence embedding of the gene's text; pooling chosen per fold.
+  source: all-MiniLM-L6-v2
+  results:
+    single_key: nested__gene__text__minilm_l6_v2
+  variants: pooling chosen in the inner cross-validation
+- id: depmap_1178
+  label: DepMap (1,178 lines)
+  short: DepMap 1,178 lines
+  kind: single
+  group: fitness
+  description: How much knocking out the gene hurts growth, across 1,178 DepMap cancer cell lines.
+  details: |
+    One value per cell line: the CRISPR knockout gene effect (Chronos) of the gene in each of 1,178 DepMap cancer cell
+    lines - negative when losing the gene hurts growth. Its geometry follows how strongly a knockdown changes the cells
+    partly rather than which genes change: it is the best embedding on the ordinal global alignment measures (QSI,
+    TSI) but weak on shared neighbours ([[page:alignment/depmap|Why DepMap is global]]). In [[line:k562]] (all 9 folds)
+    and [[line:jurkat]] (6 of 9) it picks the ridge head rather than kNN. In [[line:rpe1]], [[model:best_single]] picks
+    it in 2 of 9 folds and the 205-line version ([[model:depmap_205]]) in 6.
+  source: DepMap CRISPR gene effect (Chronos), 1,178 cell lines
+  results:
+    single_key: nested__gene__static__crispr_gene_effect_1178
+  dims: 1178
+  alignment_space: depmap_1178
+- id: depmap_205
+  label: DepMap (205 lines)
+  short: DepMap 205 lines
+  kind: single
+  group: fitness
+  description: DepMap CRISPR gene effect over a subset of 205 cell lines.
+  details: |
+    The same kind of fitness profile as [[model:depmap_1178]], over 205 cell lines. In [[line:rpe1]] it is the
+    embedding [[model:best_single]] picks most often (6 of 9 folds), although STRING alone scores higher there on
+    identity. It picks the ridge head in 8 of 9 [[line:k562]] folds.
+  source: DepMap CRISPR gene effect, 205 cell lines
+  results:
+    single_key: nested__gene__static__crispr_gene_effect_205
+  dims: 205
+- id: pops
+  label: PoPS
+  short: PoPS
+  kind: single
+  group: other
+  description: Gene features of the Polygenic Priority Score (PoPS).
+  source: PoPS gene features
+  results:
+    single_key: nested__gene__static__pops
+  alignment_space: pops
+- id: omics
+  label: Omics
+  short: Omics
+  kind: single
+  group: other
+  description: Multi-omics gene features.
+  source: Omics gene feature table
+  results:
+    single_key: nested__gene__static__omics
+  alignment_space: omics
+- id: gene2vec
+  label: gene2vec
+  short: gene2vec
+  kind: single
+  group: other
+  description: Co-expression embedding of genes learned from many expression studies (gene2vec).
+  source: gene2vec
+  results:
+    single_key: nested__gene__static__gene2vec
+  dims: 200
+  alignment_space: gene2vec
+- id: control_pca
+  label: Control-cell PCA
+  short: Control-cell PCA
+  kind: single
+  group: other
+  description: The target gene's loadings on the principal components of this cell line's control cells.
+  details: |
+    The only embedding computed from the screens themselves: the gene's weights (loadings) on the 50 main axes of
+    variation of the line's unperturbed control cells. It uses no knockdown data, and only genes in the line's gene panel
+    have a vector. It is not a candidate for [[model:best_single]].
+  source: Computed from the screen's own control cells
+  results:
+    single_key: gene__control_pca__d50
+  dims: 50
+- id: esm2_650m
+  label: ESM2 650M
+  short: ESM2 650M
+  kind: single
+  group: sequence
+  description: ESM2 protein language model (650M parameters) on the gene's protein sequence.
+  source: ESM2 650M
+  results:
+    single_key: nested__gene__protein__esm2_650M
+  dims: 1280
+  variants: isoform (canonical / mean of all) and pooling chosen per fold
+  alignment_space: esm2_650m
+- id: esm2_150m
+  label: ESM2 150M
+  short: ESM2 150M
+  kind: single
+  group: sequence
+  description: ESM2 protein language model, 150M parameters.
+  source: ESM2 150M
+  results:
+    single_key: nested__gene__protein__esm2_150M
+  dims: 640
+  variants: isoform and pooling chosen per fold
+- id: esm2_35m
+  label: ESM2 35M
+  short: ESM2 35M
+  kind: single
+  group: sequence
+  description: ESM2 protein language model, 35M parameters.
+  source: ESM2 35M
+  results:
+    single_key: nested__gene__protein__esm2_35M
+  dims: 480
+  variants: isoform and pooling chosen per fold
+- id: esm2_8m
+  label: ESM2 8M
+  short: ESM2 8M
+  kind: single
+  group: sequence
+  description: ESM2 protein language model, 8M parameters.
+  source: ESM2 8M
+  results:
+    single_key: nested__gene__protein__esm2_8M
+  dims: 320
+  variants: isoform and pooling chosen per fold
+- id: hyenadna
+  label: HyenaDNA
+  short: HyenaDNA
+  kind: single
+  group: sequence
+  description: HyenaDNA (small, 32k context) DNA language model on the gene's DNA sequence.
+  source: HyenaDNA small 32k
+  results:
+    single_key: nested__gene__dna__hyenadna_small_32k
+  dims: 256
+  variants: gene region (full / exons / introns) and pooling chosen per fold
+  alignment_space: hyenadna
+- id: train_mean
+  label: Train Mean
+  short: Train Mean
+  kind: baseline
+  group: baseline
+  description: 'For each predicted cell: pick a random training knockdown, then one of its real cells. Knows nothing about
+    the test gene.'
+  details: |
+    **The main reference of the site.** For a test knockdown with *n* real cells, Train Mean outputs *n* cells, each a
+    real cell of a training knockdown chosen uniformly at random. In effect it predicts the average knockdown, the same
+    for every test gene. Its random draws are seeded by the split seed and the gene and shared with every model (common
+    random numbers), so comparisons with it are paired.
+
+    By definition it scores 0 on [[metric:pooled_r2]], [[metric:vcc_score]] and [[metric:ce2_score]]. It scores about 0.5
+    on the identity metrics, but clearly above chance on [[metric:delta_pearson]] and [[metric:de_wilcoxon_direction_match]],
+    because many knockdowns share part of their response. Every metric is computed for all 3 seeds.
+  results:
+    baseline_key: train_mean
+- id: perturb_mean
+  label: Perturb Mean
+  short: Perturb Mean
+  kind: baseline
+  group: baseline
+  description: Real cells drawn from all training knockdowns pooled together.
+  details: |
+    Each predicted cell is drawn uniformly from the pooled cells of all training knockdowns, so knockdowns with more cells
+    weigh more than in [[model:train_mean]]. Knows nothing about the test gene. Every metric is computed for all 3 seeds.
+  results:
+    baseline_key: perturb_mean
+  flags:
+  - hidden_in_matrix
+- id: control_cells
+  label: Control cells
+  short: Control cells
+  kind: baseline
+  group: baseline
+  description: 'Predicts ''no change'': unperturbed control cells.'
+  details: |
+    Real control cells (non-targeting guides) are returned as the prediction for every knockdown. Its predicted change is
+    zero, so it marks the "no change" end of the scales: [[metric:delta_pearson]] near 0, [[metric:normalised_error]] and
+    [[metric:de_wilcoxon_lfc_nmae]] near 1. Every metric is computed for all 3 seeds.
+  results:
+    baseline_key: control
+  flags:
+  - hidden_in_matrix
+- id: random_embedding
+  label: Random embedding
+  short: Random embedding
+  kind: baseline
+  group: baseline
+  description: Random Gaussian 128-d embedding with the same kNN/ridge heads (mean of 3 random draws).
+  details: |
+    Three random Gaussian embeddings of 128 dimensions, each run through exactly the same heads, settings search and
+    evaluation as the real embeddings; the site shows their mean per split seed. It shows what the pipeline achieves with
+    an embedding that carries no information about the genes. Like the single embeddings, it has pds L1/L2, the
+    normalised error and the DE metrics for seed 0 only.
+  results:
+    random_keys:
+    - random-gaussian-d128-seed0
+    - random-gaussian-d128-seed1
+    - random-gaussian-d128-seed2
+  flags:
+  - hidden_in_matrix
+- id: best_single
+  label: Best single (chosen per fold)
+  short: Best single*
+  kind: reference
+  group: reference
+  description: In each fold, the single embedding that the training folds pick (lowest inner energy distance) - not
+    always the best embedding on pds.
+  details: |
+    Not one embedding but a choice made in every outer fold, on the training knockdowns only: among all single embeddings
+    and their variants (random embeddings and control-cell PCA excluded), the one with the lowest inner energy distance,
+    counting the Train Mean fallback for knockdowns an embedding does not cover. It is what a user would get by picking
+    an embedding without seeing the test knockdowns, and the reference the fusions have to beat.
+
+    In [[line:rpe1]] the training folds mostly pick DepMap, usually the 205-line version ([[model:depmap_205]] in 6 of 9
+    folds, [[model:depmap_1178]] in 2); in the other lines mostly STRING node2vec. Choosing by inner energy distance
+    does not always pick the embedding that is best on pds: [[model:string_functional]] alone scores
+    {{v:string_functional:pds_cosine:all}}, higher than Best single ({{v:best_single:pds_cosine:all}}), mainly because
+    Best single picks DepMap in RPE1 ({{v:best_single:pds_cosine:rpe1}} vs {{v:string_functional:pds_cosine:rpe1}}).
+    Fusions are therefore compared with both. Like the single embeddings, it has pds L1/L2, the normalised error and
+    the DE metrics for seed 0 only.
+  results:
+    single_key: best_single
+- id: upper_bound
+  label: Upper Bound
+  short: Upper Bound
+  kind: reference
+  group: reference
+  description: 'Cell Eval 2 data ceiling: one half of the real cells scored against the other half, corrected to full depth
+    (Spearman-Brown). An estimate of how high a model could score given the noise in the data.'
+  details: |
+    Computed from the real data alone with `cell_eval2.ceiling.compute_ceiling`: each knockdown's cells and the control
+    cells are split at random into two halves, one half is scored as the "prediction" of the other with the benchmark's
+    metrics (each half against its own control half), and the score *r* is corrected from half to full depth with the
+    Spearman-Brown formula r' = 2r / (1 + r). Three random half-splits give the three "seeds".
+
+    It is an empirical estimate, not a proof: a model that removes noise better than half of the real data could score
+    above it. It exists only for the metrics Cell Eval 2 validated it for - [[metric:pds_cosine]], [[metric:pds_l1]],
+    [[metric:pds_l2]], [[metric:delta_pearson]], [[metric:de_wilcoxon_overlap]] and [[metric:de_wilcoxon_direction_match]];
+    other metrics show no value.
+  results:
+    ceiling: true
+- id: fusion_concat_knn
+  label: Concatenation (kNN)
+  short: Concatenation · kNN
+  kind: fusion
+  group: early
+  technique: concat
+  head: knn
+  description: 'Embeddings joined side by side, then PCA to 50 dimensions. kNN head: real cells of the most similar training
+    knockdowns.'
+  results:
+    fusion_run: fusion__concat__knn
+- id: fusion_concat_ridge
+  label: Concatenation (ridge)
+  short: Concatenation · ridge
+  kind: fusion
+  group: early
+  technique: concat
+  head: ridge
+  description: 'Embeddings joined side by side, then PCA to 50 dimensions. Ridge head: control cells shifted by a linear prediction.'
+  results:
+    fusion_run: fusion__concat__ridge
+  flags:
+  - secondary
+- id: fusion_concat_mean_knn
+  label: Concatenation (kNN, mean-trained)
+  short: Concatenation · kNN, mean-trained
+  kind: fusion
+  group: early
+  technique: concat
+  head: mean_knn
+  description: Embeddings joined side by side, then PCA to 50 dimensions. kNN head selected on pseudobulk targets (mean-trained
+    version).
+  results:
+    fusion_run: fusion__concat__mean_knn
+  flags:
+  - secondary
+- id: fusion_concat_mean_ridge
+  label: Concatenation (ridge, mean-trained)
+  short: Concatenation · ridge, mean-trained
+  kind: fusion
+  group: early
+  technique: concat
+  head: mean_ridge
+  description: Embeddings joined side by side, then PCA to 50 dimensions. Ridge head trained on pseudobulk log-ratios (mean-trained
+    version).
+  results:
+    fusion_run: fusion__concat__mean_ridge
+  flags:
+  - secondary
+- id: fusion_gcca_knn
+  label: CCA (GCCA) (kNN)
+  short: CCA · kNN
+  kind: fusion
+  group: middle
+  technique: gcca
+  head: knn
+  description: 'Generalised CCA finds directions shared by all embeddings (MAXVAR); the fused value is the mean of the projections.
+    kNN head: real cells of the most similar training knockdowns.'
+  results:
+    fusion_run: fusion__gcca__knn
+- id: fusion_gcca_ridge
+  label: CCA (GCCA) (ridge)
+  short: CCA · ridge
+  kind: fusion
+  group: middle
+  technique: gcca
+  head: ridge
+  description: 'Generalised CCA finds directions shared by all embeddings (MAXVAR); the fused value is the mean of the projections.
+    Ridge head: control cells shifted by a linear prediction.'
+  results:
+    fusion_run: fusion__gcca__ridge
+  flags:
+  - secondary
+- id: fusion_procrustes_knn
+  label: Procrustes (kNN)
+  short: Procrustes · kNN
+  kind: fusion
+  group: middle
+  technique: procrustes
+  head: knn
+  description: 'Every embedding rotated onto STRING''s space (orthogonal Procrustes), then averaged. kNN head: real cells
+    of the most similar training knockdowns.'
+  results:
+    fusion_run: fusion__procrustes__knn
+- id: fusion_procrustes_ridge
+  label: Procrustes (ridge)
+  short: Procrustes · ridge
+  kind: fusion
+  group: middle
+  technique: procrustes
+  head: ridge
+  description: 'Every embedding rotated onto STRING''s space (orthogonal Procrustes), then averaged. Ridge head: control cells
+    shifted by a linear prediction.'
+  results:
+    fusion_run: fusion__procrustes__ridge
+  flags:
+  - secondary
+- id: fusion_kernel_knn
+  label: Kernel average (kNN)
+  short: Kernel average · kNN
+  kind: fusion
+  group: middle
+  technique: kernel
+  head: knn
+  description: 'Average of the embeddings'' cosine similarity (kernel) matrices. kNN head: real cells of the most similar
+    training knockdowns.'
+  results:
+    fusion_run: fusion__kernel__knn
+  flags:
+  - secondary
+- id: fusion_kernel_ridge
+  label: Kernel average (ridge)
+  short: Kernel average · ridge
+  kind: fusion
+  group: middle
+  technique: kernel
+  head: ridge
+  description: 'Average of the embeddings'' cosine similarity (kernel) matrices. Ridge head: control cells shifted by a linear
+    prediction.'
+  results:
+    fusion_run: fusion__kernel__ridge
+  flags:
+  - secondary
+- id: fusion_snf_knn
+  label: SNF (kNN)
+  short: SNF · kNN
+  kind: fusion
+  group: middle
+  technique: snf
+  head: knn
+  description: 'Known issue: implementation bug (the SNF iteration was not renormalised, so the fused similarity collapsed
+    to a single pattern); the 0.50 scores are not a result. Rerun pending. Similarity network fusion: the embeddings''
+    neighbour graphs are fused iteratively. kNN head: real cells of the most similar training knockdowns.'
+  results:
+    fusion_run: fusion__snf__knn
+  flags:
+  - secondary
+  - hidden_in_matrix
+  - known_issue
+- id: fusion_snf_ridge
+  label: SNF (ridge)
+  short: SNF · ridge
+  kind: fusion
+  group: middle
+  technique: snf
+  head: ridge
+  description: 'Known issue: implementation bug (the SNF iteration was not renormalised, so the fused similarity collapsed
+    to a single pattern); the 0.50 scores are not a result. Rerun pending. Similarity network fusion: the embeddings''
+    neighbour graphs are fused iteratively. Ridge head: control cells shifted by a linear prediction.'
+  results:
+    fusion_run: fusion__snf__ridge
+  flags:
+  - secondary
+  - hidden_in_matrix
+  - known_issue
+- id: fusion_mkl_knn
+  label: MKL (kNN)
+  short: MKL · kNN
+  kind: fusion
+  group: middle
+  technique: mkl
+  head: knn
+  description: 'Multiple kernel learning: a weighted average of kernels, weights from alignment with the responses. kNN head:
+    real cells of the most similar training knockdowns.'
+  details: |
+    A weighted average of the nine embeddings' kernels (gene-gene similarities), the weights set by each kernel's
+    centred alignment with the training knockdowns' responses (alignment, squared alignment or uniform weights, chosen
+    by the inner cross-validation), used
+    as the similarity of the kNN head. It is the best fusion on identity ([[metric:pds_cosine]]
+    {{v:fusion_mkl_knn:pds_cosine:all}}), 0.01 to 0.02 above [[model:string_functional]] alone in every line, and also
+    the best fusion on [[metric:delta_pearson]], DE overlap, DE direction and both combined scores. See
+    [[page:fusion/matrix|Fusion matrix]].
+  results:
+    fusion_run: fusion__mkl__knn
+- id: fusion_mkl_ridge
+  label: MKL (ridge)
+  short: MKL · ridge
+  kind: fusion
+  group: middle
+  technique: mkl
+  head: ridge
+  description: 'Multiple kernel learning: a weighted average of kernels, weights from alignment with the responses. Ridge
+    head: control cells shifted by a linear prediction.'
+  results:
+    fusion_run: fusion__mkl__ridge
+  flags:
+  - secondary
+- id: fusion_average_knn
+  label: Average of predictions (kNN)
+  short: Average of predictions · kNN
+  kind: fusion
+  group: late
+  technique: average
+  head: knn
+  description: 'Each embedding predicts on its own; the predictions are averaged. kNN head: real cells of the most similar
+    training knockdowns.'
+  results:
+    fusion_run: fusion__average__knn
+  flags:
+  - secondary
+- id: fusion_average_ridge
+  label: Average of predictions (ridge)
+  short: Average of predictions · ridge
+  kind: fusion
+  group: late
+  technique: average
+  head: ridge
+  description: 'Each embedding predicts on its own; the predictions are averaged. Ridge head: control cells shifted by a linear
+    prediction.'
+  results:
+    fusion_run: fusion__average__ridge
+  flags:
+  - secondary
+- id: fusion_stacking_knn
+  label: Stacking (kNN)
+  short: Stacking · kNN
+  kind: fusion
+  group: late
+  technique: stacking
+  head: knn
+  description: 'Each embedding predicts on its own; non-negative weights learned on held-out training knockdowns combine the
+    predictions. kNN head: real cells of the most similar training knockdowns.'
+  results:
+    fusion_run: fusion__stacking__knn
+- id: fusion_stacking_ridge
+  label: Stacking (ridge)
+  short: Stacking · ridge
+  kind: fusion
+  group: late
+  technique: stacking
+  head: ridge
+  description: 'Each embedding predicts on its own; non-negative weights learned on held-out training knockdowns combine the
+    predictions. Ridge head: control cells shifted by a linear prediction.'
+  results:
+    fusion_run: fusion__stacking__ridge
+  flags:
+  - secondary
+- id: fusion_attention_knn
+  label: Attention pooling (kNN)
+  short: Attention pooling · kNN
+  kind: fusion
+  group: learned
+  technique: attention
+  head: knn
+  description: 'Neural network: one encoder per embedding, gated attention weights per gene, weighted sum (not self-attention).
+    kNN head: real cells of the most similar training knockdowns.'
+  details: |
+    The attention pooling network of [[model:fusion_attention_linear]], trained in the same way, but its 128-d fused
+    vector (the input of the linear head) is used as the gene's embedding in the benchmark's kNN head; *k* is chosen with
+    the epoch and the other settings by the inner cross-validation. It reaches STRING's level on identity
+    ([[metric:pds_cosine]] {{v:fusion_attention_knn:pds_cosine:all}}; the best fusion on identity is
+    [[model:fusion_mkl_knn]]) and lowers the error compared with STRING alone ([[metric:pooled_r2]]
+    {{v:fusion_attention_knn:pooled_r2:all}}). See [[page:fusion/attention|Attention pooling]].
+  results:
+    fusion_run: fusion__attention__knn
+- id: fusion_attention_linear
+  label: Attention pooling (linear)
+  short: Attention pooling · linear
+  kind: fusion
+  group: learned
+  technique: attention
+  head: linear
+  description: 'Neural network: one encoder per embedding, gated attention weights per gene, weighted sum (not self-attention).
+    Linear head on the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+  details: |
+    One encoder per embedding (Linear 50→128 + ReLU); a gated attention score per gene and embedding plus one learned
+    global weight per embedding; a masked softmax over the embeddings present gives weights that sum to 1; the fused
+    vector is the weighted sum (128-d); a linear head predicts the pseudobulk shift in PCA-50 space, applied to real
+    control cells. About 82,000 parameters. Trained on the squared error of each training knockdown's shift (AdamW,
+    full batch, early stopping on the inner folds; dropout and weight decay chosen by inner energy distance).
+
+    The weights are far from uniform: DepMap gets the largest share in [[line:k562]], [[line:rpe1]] and [[line:hepg2]]
+    (up to 0.31 in RPE1), STRING in [[line:jurkat]]; HyenaDNA is almost switched off (0.03 or less). Gated fusion, with
+    one weight per embedding, stays near uniform.
+
+    Its identity ({{v:fusion_attention_linear:pds_cosine:all}}) is below that of the kNN version, and its
+    [[metric:delta_pearson]] ({{v:fusion_attention_linear:delta_pearson:all}}) is below Train Mean's. A hypothesis:
+    the cell-trained shift (a PCA-50 shift per cell) loses the pattern; trained on pseudobulk log-ratios
+    ([[model:fusion_attention_mean_linear]]) the same network recovers the pattern and gives the lowest error on the
+    site, but not identity. See [[page:fusion/attention|Attention pooling]].
+  results:
+    fusion_run: fusion__attention__linear
+- id: fusion_attention_mean_linear
+  label: Attention pooling (linear, mean-trained)
+  short: Attention pooling · linear, mean-trained
+  kind: fusion
+  group: learned
+  technique: attention
+  head: mean_linear
+  description: 'Neural network: one encoder per embedding, gated attention weights per gene, weighted sum (not self-attention).
+    Linear head trained on pseudobulk log-ratios (mean-trained version).'
+  details: |
+    The attention pooling network of [[model:fusion_attention_linear]], with its head fitted on each training
+    knockdown's pseudobulk log-ratio (same squared error) instead of on single cells. It has the lowest error on the
+    site ([[metric:pooled_r2]] {{v:fusion_attention_mean_linear:pooled_r2:all}}) and recovers the pattern
+    ([[metric:delta_pearson]] {{v:fusion_attention_mean_linear:delta_pearson:all}}), but not identity
+    ({{v:fusion_attention_mean_linear:pds_cosine:all}}, below STRING alone). See [[page:fusion/heads|Heads matter most]].
+  results:
+    fusion_run: fusion__attention__mean_linear
+  flags:
+  - secondary
+- id: fusion_transformer_linear
+  label: Transformer (self-attention) (linear)
+  short: Transformer · linear
+  kind: fusion
+  group: learned
+  technique: transformer
+  head: linear
+  description: 'Neural network: each embedding is a token; self-attention across embeddings; CLS token to the head. Linear
+    head on the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+  details: |
+    Each embedding becomes a token (Linear 50→128 plus a learned embedding-type vector); a learned CLS token is put in
+    front; 1 or 2 pre-norm transformer encoder layers (4 heads, feed-forward 256, dropout 0.1 or 0.3; two layers chosen
+    in 34 of 36 folds) with missing embeddings masked as padding; the CLS output → LayerNorm → linear head 128→50. About
+    332,000 parameters with two layers; about 75 training epochs. Self-attention among the embeddings of one gene - no
+    cross-attention. It lands where the other linear-head models land. See [[page:fusion/transformer|Transformer]].
+  results:
+    fusion_run: fusion__transformer__linear
+- id: fusion_gated_linear
+  label: Gated fusion (linear)
+  short: Gated fusion · linear
+  kind: fusion
+  group: learned
+  technique: gated
+  head: linear
+  description: 'Neural network: one encoder per embedding, one learned global weight per embedding. Linear head on the network''s
+    fused vector: control cells shifted by the predicted pseudobulk change.'
+  results:
+    fusion_run: fusion__gated__linear
+  flags:
+  - secondary
+- id: fusion_deepsets_linear
+  label: DeepSets (linear)
+  short: DeepSets · linear
+  kind: fusion
+  group: learned
+  technique: deepsets
+  head: linear
+  description: 'Neural network: one encoder per embedding, mean over the embeddings present, then an MLP. Linear head on the
+    network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+  results:
+    fusion_run: fusion__deepsets__linear
+  flags:
+  - secondary
+- id: fusion_concat_linear_linear
+  label: Concatenation + linear head (linear)
+  short: Concatenation + linear head · linear
+  kind: fusion
+  group: learned
+  technique: concat_linear
+  head: linear
+  description: 'Control for the learned fusions: the concatenated embeddings straight into the linear head. Linear head on
+    the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+  details: |
+    No fusion network at all: the nine preprocessed embeddings and a missing flag per embedding go straight into a
+    zero-initialised linear head, trained like the learned fusions (weight decay chosen from 10⁻⁴ to 10⁻¹). If the
+    attention, transformer, gated or DeepSets networks do no better than this, their extra machinery adds nothing.
+  results:
+    fusion_run: fusion__concat_linear__linear
+  flags:
+  - secondary
+- id: fusion_concat_linear_mean_linear
+  label: Concatenation + linear head (linear, mean-trained)
+  short: Concatenation + linear head · linear, mean-trained
+  kind: fusion
+  group: learned
+  technique: concat_linear
+  head: mean_linear
+  description: 'Control for the learned fusions: the concatenated embeddings straight into the linear head. Linear head trained
+    on pseudobulk log-ratios (mean-trained version).'
+  results:
+    fusion_run: fusion__concat_linear__mean_linear
+  flags:
+  - secondary
+- id: fusion_attention_rank_linear
+  label: Attention + identity loss (test) (linear)
+  short: Attention + identity loss · linear
+  kind: fusion
+  group: learned
+  technique: attention_rank
+  head: linear
+  description: 'Attention pooling trained with MSE plus an identity (InfoNCE) term; K562 test of 8 Dec 2026. Linear head on
+    the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+  details: |
+    **New test, K562 only.** The attention pooling network of [[model:fusion_attention_linear]] with loss = MSE + λ ·
+    InfoNCE: each prediction, centred on the training mean, must be closer (cosine) to its own knockdown's real shift than
+    to the other training knockdowns' shifts (temperature 0.1). λ ∈ {0.5, 2} and dropout {0.1, 0.3} chosen by the inner
+    cross-validation; weight decay fixed at 10⁻⁴. 3 seeds.
+
+    **Result: the identity term did not help.** Compared with [[model:fusion_attention_linear]] in K562 it is worse on
+    every metric, including identity ([[metric:pds_cosine]] {{v:fusion_attention_rank_linear:pds_cosine:k562}} vs
+    {{v:fusion_attention_linear:pds_cosine:k562}}). DepMap's attention weight roughly halves (0.167 → 0.081). See
+    [[page:fusion/attention|Attention pooling]].
+  results:
+    fusion_run: fusion__attention_rank__linear
+  lines:
+  - k562
+  flags:
+  - secondary
+  - experimental
+- id: fusion_attention_rank_knn
+  label: Attention + identity loss (test) (kNN)
+  short: Attention + identity loss · kNN
+  kind: fusion
+  group: learned
+  technique: attention_rank
+  head: knn
+  description: 'Attention pooling trained with MSE plus an identity (InfoNCE) term; K562 test of 8 Dec 2026. kNN head: real
+    cells of the most similar training knockdowns.'
+  details: |
+    **New test, K562 only.** The identity-loss network of [[model:fusion_attention_rank_linear]], with its fused vector used
+    in the kNN head (as [[model:fusion_attention_knn]] does for the unchanged network). Compare it with
+    [[model:fusion_attention_knn]] in K562. 3 seeds. **Result:** about unchanged - identity within seed noise
+    ({{v:fusion_attention_rank_knn:pds_cosine:k562}} vs {{v:fusion_attention_knn:pds_cosine:k562}}), a small gain on
+    [[metric:delta_pearson]], a small loss on [[metric:pooled_r2]]. See [[page:fusion/attention|Attention pooling]].
+  results:
+    fusion_run: fusion__attention_rank__knn
+  lines:
+  - k562
+  flags:
+  - secondary
+  - experimental
+- id: ctrl_concat_knn__minus_string_functional
+  label: Concatenation (kNN) without STRING
+  short: without STRING
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-string_functional
+  description: 'Leave-one-out: STRING removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-string_functional
+- id: ctrl_concat_knn__minus_depmap_1178
+  label: Concatenation (kNN) without DepMap
+  short: without DepMap
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-depmap_1178
+  description: 'Leave-one-out: DepMap removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-depmap_1178
+- id: ctrl_concat_knn__minus_genept_scaled
+  label: Concatenation (kNN) without GenePT
+  short: without GenePT
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-genept_scaled
+  description: 'Leave-one-out: GenePT removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-genept_scaled
+- id: ctrl_concat_knn__minus_pops
+  label: Concatenation (kNN) without PoPS
+  short: without PoPS
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-pops
+  description: 'Leave-one-out: PoPS removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-pops
+- id: ctrl_concat_knn__minus_wikicrow
+  label: Concatenation (kNN) without WikiCrow
+  short: without WikiCrow
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-wikicrow
+  description: 'Leave-one-out: WikiCrow removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-wikicrow
+- id: ctrl_concat_knn__minus_omics
+  label: Concatenation (kNN) without Omics
+  short: without Omics
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-omics
+  description: 'Leave-one-out: Omics removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-omics
+- id: ctrl_concat_knn__minus_esm2_650M
+  label: Concatenation (kNN) without ESM2
+  short: without ESM2
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-esm2_650M
+  description: 'Leave-one-out: ESM2 removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-esm2_650M
+- id: ctrl_concat_knn__minus_gene2vec
+  label: Concatenation (kNN) without gene2vec
+  short: without gene2vec
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-gene2vec
+  description: 'Leave-one-out: gene2vec removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-gene2vec
+- id: ctrl_concat_knn__minus_hyenadna
+  label: Concatenation (kNN) without HyenaDNA
+  short: without HyenaDNA
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-hyenadna
+  description: 'Leave-one-out: HyenaDNA removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__concat__knn__minus-hyenadna
+- id: ctrl_concat_knn__minus_hyenadna_gene2vec
+  label: Concatenation (kNN) without HyenaDNA + gene2vec
+  short: without HyenaDNA + gene2vec
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-hyenadna-gene2vec
+  description: The two weakest embeddings removed.
+  results:
+    fusion_run: fusion__concat__knn__minus-hyenadna-gene2vec
+- id: ctrl_concat_knn__minus_depmap_line
+  label: Concatenation (kNN) DepMap without this line
+  short: DepMap without this line
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: minus-depmap-line
+  description: DepMap with the screened cell line's own columns removed.
+  results:
+    fusion_run: fusion__concat__knn__minus-depmap-line
+- id: ctrl_concat_knn__plus_minilm
+  label: Concatenation (kNN) + MiniLM
+  short: + MiniLM
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: plus-minilm
+  description: MiniLM text embedding added as a tenth embedding.
+  results:
+    fusion_run: fusion__concat__knn__plus-minilm
+- id: ctrl_concat_knn__plus_random
+  label: Concatenation (kNN) + random embedding
+  short: + random embedding
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: plus-random
+  description: 'Capacity check: a random embedding added.'
+  results:
+    fusion_run: fusion__concat__knn__plus-random
+- id: ctrl_concat_knn__plus_shuffled_string_functional
+  label: Concatenation (kNN) + shuffled STRING
+  short: + shuffled STRING
+  kind: control
+  group: control
+  base: fusion_concat_knn
+  variant: plus-shuffled-string_functional
+  description: 'Capacity check: STRING with its genes shuffled added.'
+  results:
+    fusion_run: fusion__concat__knn__plus-shuffled-string_functional
+- id: ctrl_attention_linear__minus_string_functional
+  label: Attention pooling (linear) without STRING
+  short: without STRING
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-string_functional
+  description: 'Leave-one-out: STRING removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-string_functional
+- id: ctrl_attention_linear__minus_depmap_1178
+  label: Attention pooling (linear) without DepMap
+  short: without DepMap
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-depmap_1178
+  description: 'Leave-one-out: DepMap removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-depmap_1178
+- id: ctrl_attention_linear__minus_genept_scaled
+  label: Attention pooling (linear) without GenePT
+  short: without GenePT
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-genept_scaled
+  description: 'Leave-one-out: GenePT removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-genept_scaled
+- id: ctrl_attention_linear__minus_pops
+  label: Attention pooling (linear) without PoPS
+  short: without PoPS
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-pops
+  description: 'Leave-one-out: PoPS removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-pops
+- id: ctrl_attention_linear__minus_wikicrow
+  label: Attention pooling (linear) without WikiCrow
+  short: without WikiCrow
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-wikicrow
+  description: 'Leave-one-out: WikiCrow removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-wikicrow
+- id: ctrl_attention_linear__minus_omics
+  label: Attention pooling (linear) without Omics
+  short: without Omics
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-omics
+  description: 'Leave-one-out: Omics removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-omics
+- id: ctrl_attention_linear__minus_esm2_650M
+  label: Attention pooling (linear) without ESM2
+  short: without ESM2
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-esm2_650M
+  description: 'Leave-one-out: ESM2 removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-esm2_650M
+- id: ctrl_attention_linear__minus_gene2vec
+  label: Attention pooling (linear) without gene2vec
+  short: without gene2vec
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-gene2vec
+  description: 'Leave-one-out: gene2vec removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-gene2vec
+- id: ctrl_attention_linear__minus_hyenadna
+  label: Attention pooling (linear) without HyenaDNA
+  short: without HyenaDNA
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-hyenadna
+  description: 'Leave-one-out: HyenaDNA removed from the nine embeddings.'
+  results:
+    fusion_run: fusion__attention__linear__minus-hyenadna
+- id: ctrl_attention_linear__minus_hyenadna_gene2vec
+  label: Attention pooling (linear) without HyenaDNA + gene2vec
+  short: without HyenaDNA + gene2vec
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-hyenadna-gene2vec
+  description: The two weakest embeddings removed.
+  results:
+    fusion_run: fusion__attention__linear__minus-hyenadna-gene2vec
+- id: ctrl_attention_linear__minus_depmap_line
+  label: Attention pooling (linear) DepMap without this line
+  short: DepMap without this line
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: minus-depmap-line
+  description: DepMap with the screened cell line's own columns removed.
+  results:
+    fusion_run: fusion__attention__linear__minus-depmap-line
+- id: ctrl_attention_linear__plus_minilm
+  label: Attention pooling (linear) + MiniLM
+  short: + MiniLM
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: plus-minilm
+  description: MiniLM text embedding added as a tenth embedding.
+  results:
+    fusion_run: fusion__attention__linear__plus-minilm
+- id: ctrl_attention_linear__plus_random
+  label: Attention pooling (linear) + random embedding
+  short: + random embedding
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: plus-random
+  description: 'Capacity check: a random embedding added.'
+  results:
+    fusion_run: fusion__attention__linear__plus-random
+- id: ctrl_attention_linear__plus_shuffled_string_functional
+  label: Attention pooling (linear) + shuffled STRING
+  short: + shuffled STRING
+  kind: control
+  group: control
+  base: fusion_attention_linear
+  variant: plus-shuffled-string_functional
+  description: 'Capacity check: STRING with its genes shuffled added.'
+  results:
+    fusion_run: fusion__attention__linear__plus-shuffled-string_functional
+- id: ctrl_concat_ridge__minus_hyenadna_gene2vec
+  label: Concatenation (ridge) without HyenaDNA + gene2vec
+  short: without HyenaDNA + gene2vec
+  kind: control
+  group: control
+  base: fusion_concat_ridge
+  variant: minus-hyenadna-gene2vec
+  description: The two weakest embeddings removed.
+  results:
+    fusion_run: fusion__concat__ridge__minus-hyenadna-gene2vec
+- id: ctrl_concat_ridge__plus_minilm
+  label: Concatenation (ridge) + MiniLM
+  short: + MiniLM
+  kind: control
+  group: control
+  base: fusion_concat_ridge
+  variant: plus-minilm
+  description: MiniLM text embedding added as a tenth embedding.
+  results:
+    fusion_run: fusion__concat__ridge__plus-minilm
+- id: ctrl_concat_ridge__plus_random
+  label: Concatenation (ridge) + random embedding
+  short: + random embedding
+  kind: control
+  group: control
+  base: fusion_concat_ridge
+  variant: plus-random
+  description: 'Capacity check: a random embedding added.'
+  results:
+    fusion_run: fusion__concat__ridge__plus-random
+- id: ctrl_concat_ridge__plus_shuffled_string_functional
+  label: Concatenation (ridge) + shuffled STRING
+  short: + shuffled STRING
+  kind: control
+  group: control
+  base: fusion_concat_ridge
+  variant: plus-shuffled-string_functional
+  description: 'Capacity check: STRING with its genes shuffled added.'
+  results:
+    fusion_run: fusion__concat__ridge__plus-shuffled-string_functional
+- id: ctrl_concat_linear_linear__minus_hyenadna_gene2vec
+  label: Concatenation + linear head without HyenaDNA + gene2vec
+  short: without HyenaDNA + gene2vec
+  kind: control
+  group: control
+  base: fusion_concat_linear_linear
+  variant: minus-hyenadna-gene2vec
+  description: The two weakest embeddings removed.
+  results:
+    fusion_run: fusion__concat_linear__linear__minus-hyenadna-gene2vec
+- id: ctrl_concat_linear_linear__plus_minilm
+  label: Concatenation + linear head + MiniLM
+  short: + MiniLM
+  kind: control
+  group: control
+  base: fusion_concat_linear_linear
+  variant: plus-minilm
+  description: MiniLM text embedding added as a tenth embedding.
+  results:
+    fusion_run: fusion__concat_linear__linear__plus-minilm
+- id: ctrl_concat_linear_linear__plus_random
+  label: Concatenation + linear head + random embedding
+  short: + random embedding
+  kind: control
+  group: control
+  base: fusion_concat_linear_linear
+  variant: plus-random
+  description: 'Capacity check: a random embedding added.'
+  results:
+    fusion_run: fusion__concat_linear__linear__plus-random
+- id: ctrl_concat_linear_linear__plus_shuffled_string_functional
+  label: Concatenation + linear head + shuffled STRING
+  short: + shuffled STRING
+  kind: control
+  group: control
+  base: fusion_concat_linear_linear
+  variant: plus-shuffled-string_functional
+  description: 'Capacity check: STRING with its genes shuffled added.'
+  results:
+    fusion_run: fusion__concat_linear__linear__plus-shuffled-string_functional

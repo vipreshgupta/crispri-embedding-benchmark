@@ -1,0 +1,160 @@
+# Where the nine embeddings are combined: early, middle, late or inside a learned network.
+# Format: DEVELOPER.md "diagrams". One row per stage; column 0 the input, column 4 the output.
+
+title: Where the embeddings are combined
+columns: 5
+nodes:
+  - id: views
+    label: 9 embeddings
+    sub: z-score + PCA 50 each
+    col: 0
+    row: 1
+    kind: input
+    info: |
+      STRING, DepMap (1,178 lines), GenePT scaled, PoPS, WikiCrow, Omics, ESM2 650M, gene2vec and
+      HyenaDNA, each z-scored and reduced to 50 dimensions by PCA on the training knockdowns. A gene
+      missing from an embedding is masked, never filled in.
+
+  # ---- early
+  - id: early
+    label: Early fusion
+    sub: concatenation
+    col: 1
+    row: 0
+    kind: process
+    info: |
+      **Merge the embeddings first.** The nine tables are placed side by side (with a flag per missing
+      embedding) and reduced to 50 dimensions by PCA fitted on the training knockdowns.
+
+  - id: early_space
+    label: One fused table
+    sub: 50 dimensions
+    col: 2
+    row: 0
+    kind: output
+    info: |
+      A single new embedding per gene, used exactly like a single embedding.
+
+  - id: early_head
+    label: kNN or ridge head
+    sub: as for single embeddings
+    col: 3
+    row: 0
+    kind: model
+    info: |
+      The same heads and settings grid as the single embeddings, chosen by the inner cross-validation.
+
+  # ---- middle
+  - id: middle
+    label: Middle fusion
+    sub: CCA, Procrustes, kernel, SNF, MKL
+    col: 1
+    row: 1
+    kind: process
+    info: |
+      **Align the embeddings, then merge.** Generalised CCA finds directions shared by all nine
+      embeddings; Procrustes rotates every embedding onto STRING; kernel average, SNF and MKL combine
+      the gene-gene similarity matrices (MKL can weight each by how well it matches the training
+      knockdowns' responses; the inner cross-validation decides).
+
+  - id: middle_space
+    label: Shared space
+    sub: or a fused similarity
+    col: 2
+    row: 1
+    kind: output
+    info: |
+      A fused table (CCA, Procrustes) or a fused gene-gene similarity (kernel, SNF, MKL) that the head
+      uses to find similar training knockdowns.
+
+  - id: middle_head
+    label: kNN or ridge head
+    sub: as for single embeddings
+    col: 3
+    row: 1
+    kind: model
+    info: |
+      kNN on the fused table or similarity; ridge (or kernel ridge for the similarity fusions).
+
+  # ---- late
+  - id: late
+    label: Late fusion
+    sub: one head per embedding
+    col: 1
+    row: 2
+    kind: model
+    info: |
+      **Predict with each embedding separately.** Every embedding gets its own head and makes its own
+      prediction for the test knockdown.
+
+  - id: late_combine
+    label: Combine predictions
+    sub: average or stacking
+    col: 2
+    row: 2
+    kind: process
+    info: |
+      **Average**: equal weights. **Stacking**: non-negative weights fitted (non-negative least squares)
+      on out-of-fold predictions of the training knockdowns, so better embeddings count more. With the
+      kNN head, each predicted cell comes from one embedding's neighbours, picked by its weight.
+
+  # ---- learned
+  - id: learned
+    label: Learned fusion
+    sub: attention, transformer, gated, DeepSets
+    col: 1
+    row: 3
+    kind: model
+    info: |
+      **A neural network learns how to combine.** One encoder per embedding, then attention pooling
+      (a weighted sum with learned weights per gene), a transformer (self-attention between the
+      embeddings), a gated sum (one weight per embedding) or DeepSets (a mean, then a small network).
+      Trained on the training knockdowns' pseudobulk shifts.
+
+  - id: learned_vector
+    label: Fused vector
+    sub: 128 dimensions
+    col: 2
+    row: 3
+    kind: output
+    info: |
+      The network's output for each gene before its final layer. The linear head turns it into a
+      prediction; the kNN version uses it as the embedding of a kNN head.
+
+  - id: learned_head
+    label: Linear or kNN head
+    sub: linear = shift of control cells
+    col: 3
+    row: 3
+    kind: model
+    info: |
+      **Linear**: the predicted pseudobulk shift (in PCA-50 space) is applied to real control cells.
+      **kNN**: real cells of the training knockdowns nearest in the fused vector. The head turns out to
+      matter more than the fusion method.
+
+  - id: cells
+    label: Predicted cells
+    sub: scored by Cell Eval 2
+    col: 4
+    row: 1
+    kind: output
+    info: |
+      Whatever the fusion, the output is a set of cells for each test knockdown, scored exactly like the
+      single embeddings.
+
+edges:
+  - {from: views, to: early}
+  - {from: views, to: middle}
+  - {from: views, to: late}
+  - {from: views, to: learned}
+  - {from: early, to: early_space}
+  - {from: early_space, to: early_head}
+  - {from: early_head, to: cells}
+  - {from: middle, to: middle_space}
+  - {from: middle_space, to: middle_head}
+  - {from: middle_head, to: cells}
+  - {from: late, to: late_combine, label: 9 predictions}
+  - {from: late_combine, to: cells}
+  - {from: learned, to: learned_vector}
+  - {from: learned_vector, to: learned_head}
+  - {from: learned_head, to: cells}

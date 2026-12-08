@@ -1,0 +1,639 @@
+# Registry of every metric on the site (see DEVELOPER.md, "metrics.yaml").
+#
+# `groups` order the metrics into the questions they answer; `metrics` are shown in this order.
+# Fields of a metric:
+#   id          = the Cell Eval 2 column name when there is one (the data build looks it up by this id)
+#   label       name shown on the site; short = a few plain words shown next to it
+#   group       identity | pattern | error | de | composite | alignment
+#   direction   higher | lower (which way is better)
+#   range       [min, max] the metric can take; null = unbounded on that side
+#   chance      value of an uninformed guess (null when there is no fixed value)
+#   digits      decimals shown
+#   source      Cell Eval 2 | ours | VCC | embpy
+#   vcc         true for the Virtual Cell Challenge (2025) metrics
+#   in_matrix   offered in the metric pickers of the benchmark matrices
+#   ceiling     true when Cell Eval 2 defines a data ceiling (the Upper Bound row) for the metric
+#   definition  markdown: plain language first, then the precise definition
+#   formula     KaTeX (optional)
+#   notes       caveats: seed availability, comparability, ...
+#
+# To add a metric: add an entry here. A Cell Eval 2 column is picked up by build/sources/scores.py
+# automatically; anything else needs its computation added there. Texts may use the site's macros
+# ([[metric:ID]], [[model:ID]], [[page:SECTION/PAGE|label]]).
+
+groups:
+  - id: identity
+    label: Identity
+    question: Is the prediction closest to its own knockdown?
+  - id: pattern
+    label: Pattern
+    question: Do the right genes go up and down?
+  - id: error
+    label: Error
+    question: How far off is the predicted change, gene by gene?
+  - id: de
+    label: Significant genes (DE)
+    question: Does the prediction find the genes that change significantly, and move them the right way?
+  - id: composite
+    label: Combined scores
+    question: Over a fixed set of metrics, how much of the way from Train Mean to a perfect prediction does the model get?
+  - id: alignment
+    label: Alignment
+    question: Does the embedding arrange genes the way their real responses do?
+
+metrics:
+  # ------------------------------------------------------------------ identity
+  - id: pds_cosine
+    label: pds cosine
+    short: Identity, cosine distance
+    group: identity
+    direction: higher
+    range: [0, 1]
+    chance: 0.5
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: true
+    definition: |
+      **Is the prediction closest to its own knockdown?** The predicted change (predicted pseudobulk minus
+      control pseudobulk) is compared with the real change of every knockdown of the cell line. If the
+      knockdown's own real change is the nearest one, the score is 1; if it lands in the middle of the
+      list, the score is 0.5, which is what a guess scores. Cosine distance looks only at the *direction*
+      of the change (which genes go up and which go down), not at its size.
+
+      Precisely: Cell Eval 2's perturbation discrimination score with cosine distance. For knockdown *p*,
+      the real changes of all *N* knockdowns of the line are ranked by their cosine distance to the
+      predicted change of *p*. With *r* the number of other knockdowns that are closer than *p*'s own
+      (tied knockdowns share the average position), pds = 1 − *r* / (*N* − 1). The genes of every
+      knocked-down target that is measured are removed from the gene space first, so a prediction cannot score by
+      lowering its own target gene. Changes are taken against the real control pseudobulk. The value
+      shown is the mean over the line's knockdowns.
+    formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad r_p = \#\{\, j \neq p : d(\hat\delta_p, \delta_j) < d(\hat\delta_p, \delta_p) \,\}'
+    notes: |
+      Available for all 3 seeds (single embeddings, fusions and baselines; the leave-one-out control runs have
+      seed 0 only). A prediction that is the same for every knockdown averages 0.5. Upper Bound available
+      (Cell Eval 2 data ceiling). A single knockdown's value depends on how distinct its response is: weak
+      responses, and large clusters of near-identical knockdowns, get a low pds even from a good model,
+      because the prediction cannot be closer to its own knockdown than to all the similar ones. Compare
+      models on the same knockdowns, or look at the gain over Train Mean.
+
+  - id: pds_l1
+    label: pds L1
+    short: Identity, L1 distance
+    group: identity
+    direction: higher
+    range: [0, 1]
+    chance: 0.5
+    digits: 3
+    source: Cell Eval 2
+    vcc: true
+    in_matrix: true
+    ceiling: true
+    definition: |
+      **Is the prediction closest to its own knockdown, counting the size of the change too?** As
+      [[metric:pds_cosine]], but distances are summed absolute differences over the genes (L1), so a
+      prediction must also get the *size* of the change roughly right to be closest to its own knockdown.
+      0.5 = guess, 1 = always closest. This is the "PDS" of the Virtual Cell Challenge.
+
+      Precisely: Cell Eval 2 `pds_l1` - one minus the normalised rank of the knockdown's own real change
+      among all real changes by L1 distance to the predicted change, all target genes of the panel
+      excluded, rank denominator *N* − 1, ties at the average position.
+    formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad d(a,b) = \sum_g |a_g - b_g|'
+    notes: |
+      Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
+      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Computed with Cell Eval 2's current conventions (rank denominator *N* − 1, every
+      target gene excluded, real control), so values are not directly comparable with numbers from the 2025
+      challenge leaderboard. Upper Bound available.
+
+  - id: pds_l2
+    label: pds L2
+    short: Identity, L2 distance
+    group: identity
+    direction: higher
+    range: [0, 1]
+    chance: 0.5
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: true
+    definition: |
+      **Is the prediction closest to its own knockdown, by straight-line distance?** As
+      [[metric:pds_cosine]], with Euclidean (L2) distance: the size of the change counts, and large
+      errors on single genes count more than with [[metric:pds_l1]]. 0.5 = guess, 1 = always closest.
+
+      Precisely: Cell Eval 2 `pds_l2` - one minus the normalised rank of the knockdown's own real change
+      among all real changes by Euclidean distance to the predicted change, all target genes excluded,
+      rank denominator *N* − 1, ties at the average position.
+    formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad d(a,b) = \Big(\sum_g (a_g - b_g)^2\Big)^{1/2}'
+    notes: |
+      Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
+      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Upper Bound
+      available.
+
+  # ------------------------------------------------------------------ pattern
+  - id: delta_pearson
+    label: delta Pearson
+    short: Pattern of the change
+    group: pattern
+    direction: higher
+    range: [-1, 1]
+    chance: 0
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: true
+    definition: |
+      **Do the right genes go up and down?** The Pearson correlation, over all measured genes, between
+      the predicted change and the real change of the same knockdown. 1 = the same pattern, 0 = unrelated,
+      −1 = the opposite pattern.
+
+      Precisely: Cell Eval 2 `delta_pearson` - Pearson correlation over the gene panel between the
+      predicted and the real change (pseudobulk minus the real control pseudobulk). A knockdown whose real
+      change does not vary across genes has no value; a prediction whose change is constant is scored −1.
+    formula: '\rho_p = \operatorname{corr}_g\big(\hat\delta_{pg},\ \delta_{pg}\big)'
+    notes: |
+      Available for all 3 seeds (leave-one-out control runs: seed 0 only). Compare with [[model:train_mean]]
+      rather than with 0: many knockdowns share part of their response, so the average training knockdown
+      already correlates with them, and how much differs a lot between cell lines. Upper Bound available.
+      Fusions whose head shifts control cells and is trained on single cells (ridge, linear) score below Train
+      Mean here, although they are above it on identity.
+
+  # ------------------------------------------------------------------ error
+  - id: pooled_r2
+    label: pooled R²
+    short: Error vs Train Mean
+    group: error
+    direction: higher
+    range: [null, 1]
+    chance: 0
+    digits: 3
+    source: ours
+    vcc: false
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **How much smaller is the squared error than that of the average training knockdown?** 0 = as good
+      as [[model:train_mean]], 1 = no error at all, below 0 = worse than Train Mean. Because the errors
+      are summed before dividing, knockdowns with strong responses count more than weak ones.
+
+      Precisely (ours, after Cole et al.): in each outer fold, 1 − Σ [[metric:delta_mse]] of the model
+      / Σ delta MSE of Train Mean, both summed over the fold's test knockdowns; then the mean over the
+      seed's 3 folds. A knockdown the model has no prediction for counts with Train Mean's error.
+    formula: 'R^2_{\mathrm{pooled}} = \frac{1}{3}\sum_{f=1}^{3}\left(1 - \frac{\sum_{p \in f}\mathrm{MSE}_\delta(\mathrm{model}, p)}{\sum_{p \in f}\mathrm{MSE}_\delta(\mathrm{Train\ Mean}, p)}\right)'
+    notes: |
+      Available for all 3 seeds (leave-one-out control runs: seed 0 only). Train Mean is 0 by definition. No
+      Upper Bound (Cell Eval 2 defines no ceiling for error metrics). There is no per-knockdown value (it is a
+      ratio of sums).
+
+  - id: delta_mse
+    label: delta MSE
+    short: Squared error of the change
+    group: error
+    direction: lower
+    range: [0, null]
+    chance: null
+    digits: 4
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **How far off is the predicted change, on average per gene (squared)?** The mean, over the genes,
+      of the squared difference between the predicted and the real change. 0 = perfect; big misses on a
+      few genes weigh heavily.
+
+      Precisely: Cell Eval 2 `delta_mse` - mean over the gene panel of (predicted change − real change)²,
+      both changes against the real control pseudobulk. With the real control on both sides the control
+      cancels, so this equals the expression MSE between the two pseudobulks.
+    formula: '\mathrm{MSE}_\delta(p) = \frac{1}{G}\sum_{g=1}^{G}\big(\hat\delta_{pg} - \delta_{pg}\big)^2'
+    notes: |
+      Available for all 3 seeds (leave-one-out control runs: seed 0 only). Its scale depends on the cell line
+      (how strongly its knockdowns change expression), so compare models within a line; [[metric:pooled_r2]]
+      puts it on a common scale.
+
+  - id: delta_mae
+    label: delta MAE
+    short: Absolute error of the change
+    group: error
+    direction: lower
+    range: [0, null]
+    chance: null
+    digits: 4
+    source: Cell Eval 2
+    vcc: true
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **How far off is the predicted change, on average per gene?** The mean, over the genes, of the
+      absolute difference between the predicted and the real change. 0 = perfect. This is the "MAE" of
+      the Virtual Cell Challenge.
+
+      Precisely: Cell Eval 2 `delta_mae` - mean over the gene panel of |predicted change − real change|.
+      The challenge's MAE compares the two expression profiles directly; with the real control used on
+      both sides (Cell Eval 2's current setting) the control cancels and the two are the same number.
+    formula: '\mathrm{MAE}_\delta(p) = \frac{1}{G}\sum_{g=1}^{G}\big|\hat\delta_{pg} - \delta_{pg}\big|'
+    notes: |
+      Available for all 3 seeds (leave-one-out control runs: seed 0 only). Its scale depends on the cell line,
+      so compare models within a line.
+
+  - id: normalised_error
+    label: normalised error
+    short: Noise-corrected relative error
+    group: error
+    direction: lower
+    range: [null, null]
+    chance: null
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **How much of the knockdown's real effect is still wrong, once sampling noise is removed?** Even a
+      perfect model shows some error, because a knockdown has only a few dozen cells. This metric
+      subtracts that noise and divides the error by how far the real knockdown is from the control cells.
+      0 = perfect; about 1 = no better than predicting "no change".
+
+      Precisely: Cell Eval 2 `expr_mse_unbiased_capped_norm` - the sum over knockdowns of the
+      bias-corrected squared error between predicted and real pseudobulk (the sampling variance of both
+      sides subtracted, the prediction's correction capped by the reference's), divided by the sum over
+      knockdowns of the bias-corrected squared distance between the real knockdown and the real control.
+      Each knockdown's own gene is left out of both.
+    formula: '\mathrm{NE} = \frac{\sum_p \widehat{\mathrm{SE}}^{\,\mathrm{capped}}_p}{\sum_p \widehat{D}_p}'
+    notes: |
+      Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
+      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds (leave-one-out
+      control runs: seed 0 only). A ratio of sums over the knockdowns,
+      so there is no per-knockdown value. It can fall slightly below 0 or above 1 because both sums are
+      bias-corrected estimates. No Upper Bound.
+
+  # ------------------------------------------------------------------ DE (significant genes)
+  - id: de_wilcoxon_overlap
+    label: DE overlap
+    short: Right significant genes
+    group: de
+    direction: higher
+    range: [0, 1]
+    chance: null
+    digits: 3
+    source: Cell Eval 2
+    vcc: true
+    in_matrix: true
+    ceiling: true
+    definition: |
+      **Does the prediction name the genes that really change significantly?** The knockdown's real cells
+      and its predicted cells are each tested against the control cells, gene by gene. If 40 genes really
+      change, the prediction's top 40 significant genes are taken and the overlap is the share of the 40
+      real ones among them. 0 = none found, 1 = all found. This is the "DES" of the Virtual Cell Challenge.
+
+      Precisely: Cell Eval 2 `de_wilcoxon_overlap` - Wilcoxon rank-sum test of each gene between the
+      knockdown's cells and the control cells, Benjamini–Hochberg correction within the knockdown,
+      significant = adjusted p < 0.05. With *m* real significant genes, the overlap is the share of them
+      among the top *m* predicted significant genes ranked by absolute log2 fold change; 0 when either
+      side has no significant gene.
+    formula: '\mathrm{overlap}_p = \frac{\lvert R_p \cap \operatorname{top}_{m}(\hat S_p) \rvert}{m},\qquad m = \lvert R_p \rvert'
+    notes: |
+      Single embeddings and fusions: seed 0 only (the significance tests are slow). Train Mean, Perturb Mean
+      and control cells: 3 seeds. Control runs have no DE metrics. Upper Bound available.
+
+  - id: de_wilcoxon_direction_match
+    label: DE direction
+    short: Right direction, DE genes
+    group: de
+    direction: higher
+    range: [0, 1]
+    chance: 0.5
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: true
+    definition: |
+      **For the genes that really change significantly, does the prediction move them the right way?**
+      The share of the real significant genes whose predicted change goes in the same direction (up or
+      down) as the real one. 0.5 = coin flip, 1 = always right.
+
+      Precisely: Cell Eval 2 `de_wilcoxon_direction_match` - share of the real significant genes whose
+      predicted log2 fold change has the sign of the real log2 fold change; no value when the knockdown
+      has fewer than 10 real significant genes with a fold change.
+    formula: '\mathrm{dir}_p = \frac{1}{\lvert R_p \rvert}\sum_{g \in R_p}\mathbf{1}\big[\operatorname{sign}\widehat{\mathrm{LFC}}_{pg} = \operatorname{sign}\mathrm{LFC}_{pg}\big]'
+    notes: |
+      Single embeddings and fusions: seed 0 only; Train Mean, Perturb Mean and control cells: 3 seeds.
+      Knockdowns with fewer than 10 real significant genes have no value, so the mean covers the stronger
+      knockdowns. Train Mean already scores above 0.5 because many knockdowns move the same genes the same
+      way; compare with it (all lines: Train Mean {{v:train_mean:de_wilcoxon_direction_match:all}}, Upper
+      Bound {{v:upper_bound:de_wilcoxon_direction_match:all}}). DE metrics also depend on what a head emits:
+      kNN returns real cells, shift heads scaled control cells with fractional counts. Upper Bound available.
+
+  - id: de_wilcoxon_lfc_nmae
+    label: LFC error (nMAE)
+    short: Size error, DE genes
+    group: de
+    direction: lower
+    range: [0, null]
+    chance: null
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **On the genes that really change significantly, how wrong is the predicted size of the change?**
+      The average error of the predicted log fold change, relative to the average real log fold change.
+      0 = perfect, 1 = as wrong as predicting no change at all.
+
+      Precisely: Cell Eval 2 `de_wilcoxon_lfc_nmae` - mean absolute error between predicted and real log2
+      fold changes over the real significant genes with a finite real fold change (the knockdown's own
+      gene excluded), divided by the mean absolute real log2 fold change; no value when fewer than 10
+      such genes remain.
+    formula: '\mathrm{nMAE}_p = \frac{\sum_{g \in R_p}\lvert \widehat{\mathrm{LFC}}_{pg} - \mathrm{LFC}_{pg} \rvert}{\sum_{g \in R_p}\lvert \mathrm{LFC}_{pg} \rvert}'
+    notes: |
+      Single embeddings and fusions: seed 0 only; Train Mean, Perturb Mean and control cells: 3 seeds. Part of
+      the Cell Eval 2 score. No Upper Bound.
+
+  - id: de_wilcoxon_direction_fidelity_yield_raw
+    label: direction fidelity yield
+    short: Right genes and direction
+    group: de
+    direction: higher
+    range: [0, 1]
+    chance: null
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **Does the prediction call the right genes, in the right direction, and about the right number of
+      them?** The number of predicted significant genes that really move in the predicted direction,
+      divided by the larger of the two list sizes. Calling too many genes and calling too few both cost.
+      0 to 1.
+
+      Precisely: Cell Eval 2 `de_wilcoxon_direction_fidelity_yield_raw` = *k* / max(*n*, *N*), with *n*
+      the predicted significant genes that have a real direction, *k* those of them whose predicted sign
+      matches the real sign, and *N* the real significant genes; the knockdown's own gene excluded; no
+      value when both counts are 0. It equals the smaller of direction precision (*k*/*n*) and direction
+      recall (*k*/*N*).
+    formula: '\mathrm{FY}_p = \frac{k_p}{\max(n_p,\ N_p)}'
+    notes: |
+      Single embeddings and fusions: seed 0 only; Train Mean, Perturb Mean and control cells: 3 seeds. Part of
+      the Cell Eval 2 score. No Upper Bound.
+
+  - id: de_wilcoxon_direction_reach_raw
+    label: direction reach
+    short: Depth of right direction
+    group: de
+    direction: higher
+    range: [0, 1]
+    chance: null
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **How far down its own ranking does the prediction stay right about the direction?** Take the genes
+      that really change significantly, order them by how significant the *prediction* finds them, and
+      walk down the list. Reach is the share of the list covered before fewer than 90% of the genes so far
+      move in the right direction. 0 to 1.
+
+      Precisely: Cell Eval 2 `de_wilcoxon_direction_reach_raw` - the longest prefix of the prediction's
+      ranking of the real significant genes (by the prediction's adjusted p-value) whose sign purity is
+      at least 0.9, as a fraction of the real significant genes; the knockdown's own gene excluded; no
+      value when the knockdown has no real significant gene.
+    formula: '\mathrm{reach}_p = \frac{k^{*}_p}{N_p},\qquad k^{*}_p = \max\{\, k : \text{purity of the top } k \geq 0.9 \,\}'
+    notes: |
+      Single embeddings and fusions: seed 0 only; Train Mean, Perturb Mean and control cells: 3 seeds. Part of
+      the Cell Eval 2 score. No Upper Bound.
+
+  - id: de_wilcoxon_sig_jaccard
+    label: DE Jaccard
+    short: Overlap of DE gene lists
+    group: de
+    direction: higher
+    range: [0, 1]
+    chance: null
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: false
+    ceiling: false
+    definition: |
+      **How similar are the real and the predicted lists of significantly changed genes?** Genes in both
+      lists divided by genes in either list. 0 = no gene in common, 1 = the same list.
+
+      Precisely: Cell Eval 2 `de_wilcoxon_sig_jaccard` - Jaccard index |R ∩ P| / |R ∪ P| of the real and
+      predicted significant gene sets, the knockdown's own gene excluded; 1 when both sets are empty.
+    formula: 'J_p = \frac{\lvert R_p \cap P_p \rvert}{\lvert R_p \cup P_p \rvert}'
+    notes: |
+      Single embeddings and fusions: seed 0 only; Train Mean, Perturb Mean and control cells: 3 seeds. A
+      knockdown with no real and no predicted significant gene scores 1, so a prediction of "no change" is
+      flattered on weak knockdowns; read it together with [[metric:de_wilcoxon_overlap]]. Part of the Cell
+      Eval 2 score. No Upper Bound.
+
+  # ------------------------------------------------------------------ composite
+  - id: vcc_score
+    label: VCC score
+    short: VCC metrics vs Train Mean
+    group: composite
+    direction: higher
+    range: [0, 1]
+    chance: 0
+    digits: 3
+    source: VCC
+    vcc: true
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **How much of the way from Train Mean to a perfect prediction does the model get on the Virtual Cell
+      Challenge's three metrics?** [[metric:de_wilcoxon_overlap]], [[metric:pds_l1]] and
+      [[metric:delta_mae]] are each rescaled so that [[model:train_mean]] = 0 and a perfect prediction = 1
+      (anything worse than Train Mean counts as 0), and the three are averaged.
+
+      Precisely: Cell Eval 2's cell-eval compatible scorer (`compat.score_agg_metrics`) on the members of
+      its `vcc` profile. Per cell line and seed, with *u* the model's mean and *b* Train Mean's mean over
+      the knockdowns, a higher-is-better metric scores (*u* − *b*)/(1 − *b*) and MAE scores 1 − *u*/*b*;
+      each is clipped at 0 and the three are averaged.
+    formula: '\mathrm{VCC} = \tfrac{1}{3}\big(s_{\mathrm{DE}} + s_{\mathrm{PDS}} + s_{\mathrm{MAE}}\big),\quad s = \max\!\Big(0, \tfrac{u-b}{1-b}\Big)\ \text{or}\ \max\!\Big(0, 1-\tfrac{u}{b}\Big)'
+    notes: |
+      Seed 0 only for single embeddings and fusions (it needs DE overlap and pds L1). Train Mean is 0 by
+      construction. The challenge scored against its own baseline; here the baseline is Train Mean of the same
+      line and seed, so values are comparable within this site only.
+
+  - id: ce2_score
+    label: Cell Eval 2 score
+    short: Cell Eval 2 set vs Train Mean
+    group: composite
+    direction: higher
+    range: [null, 1]
+    chance: 0
+    digits: 3
+    source: Cell Eval 2
+    vcc: false
+    in_matrix: true
+    ceiling: false
+    definition: |
+      **The same idea with Cell Eval 2's newer metric set.** Six metrics - [[metric:pds_cosine]],
+      [[metric:normalised_error]], [[metric:de_wilcoxon_lfc_nmae]],
+      [[metric:de_wilcoxon_direction_fidelity_yield_raw]], [[metric:de_wilcoxon_direction_reach_raw]] and
+      [[metric:de_wilcoxon_sig_jaccard]] - are each rescaled so that [[model:train_mean]] = 0 and a
+      perfect prediction = 1, then averaged. Unlike the VCC score, a metric worse than Train Mean can
+      count below 0.
+
+      Precisely: Cell Eval 2's `score_metrics` on the six scored members of its 2026 competition profile
+      (`competition_members()`), against Train Mean of the same line and seed: each member is scaled with
+      the library's own policy - (*u* − *b*)/(*a* − *b*) with *a* the perfect value; error metrics worse
+      than Train Mean get a Box-Cox penalty instead of being clipped; clamps per metric - then the members
+      are averaged. This is the average scaled score against Train Mean, not the challenge's
+      replicate-anchored competition score.
+    formula: '\mathrm{CE2} = \frac{1}{6}\sum_{m=1}^{6} s_m,\qquad s_m = \frac{u_m - b_m}{a_m - b_m}\ \ (a_m = \text{perfect value})'
+    notes: |
+      Seed 0 only for single embeddings (normalised error and the DE metrics exist for seed 0 only) and for
+      fusions (DE metrics). Train Mean is 0 by construction.
+
+  # ------------------------------------------------------------------ alignment (alignment.json)
+  - id: mutual_knn
+    label: shared neighbours
+    short: 'Local: same 10 neighbours'
+    group: alignment
+    direction: higher
+    range: [0, 1]
+    chance: 0.008
+    digits: 3
+    source: embpy
+    vcc: false
+    in_matrix: false
+    ceiling: false
+    definition: |
+      **Does the embedding give a gene the same close neighbours as its real response does?** For each
+      gene, take its 10 nearest genes in the embedding and its 10 nearest genes in the real-response
+      space; count how many are shared, as a share of 10, and average over genes. 1 = identical
+      neighbourhoods; a random arrangement shares about 10/(*n* − 1).
+
+      Precisely: `embpy.tl.mutual_knn`, *k* = 10, cosine distance, mean over genes of
+      |N₁₀ˣ(*i*) ∩ N₁₀ʸ(*i*)| / 10.
+    formula: '\mathrm{mkNN} = \frac{1}{n}\sum_{i=1}^{n}\frac{\lvert N^{X}_{10}(i) \cap N^{Y}_{10}(i) \rvert}{10}'
+    notes: |
+      Real data only (no predictions). Chance = 10/(*n* − 1) with *n* the genes compared (about 0.008 here;
+      the exact value per line is in the alignment data).
+
+  - id: tsi
+    label: TSI
+    short: Order of distances per gene
+    group: alignment
+    direction: higher
+    range: [0, 1]
+    chance: 0.5
+    digits: 3
+    source: embpy
+    vcc: false
+    in_matrix: false
+    ceiling: false
+    definition: |
+      **Seen from each gene, are the other genes in the same order of distance?** Pick a gene and two
+      others: do both spaces agree which of the two is closer to the first? TSI is the share of such
+      triplets on which they agree. 0.5 = unrelated, 1 = the same order. Every gene serves as anchor, and
+      all other genes count - not only the nearest ones - so far-away genes dominate the count and TSI
+      reads mostly the large-scale layout.
+
+      Precisely: `embpy.tl.tsi`, exact (every gene as anchor), cosine distance: for each anchor, the
+      concordance of its distances to all other genes in the two spaces; mean over anchors.
+    formula: '\mathrm{TSI} = \Pr_{i,j,k}\Big[\operatorname{sign}\big(d_X(i,j) - d_X(i,k)\big) = \operatorname{sign}\big(d_Y(i,j) - d_Y(i,k)\big)\Big]'
+    notes: |
+      Real data only (no predictions).
+
+  - id: qsi
+    label: QSI
+    short: 'Global: whole distance map'
+    group: alignment
+    direction: higher
+    range: [0, 1]
+    chance: 0.5
+    digits: 3
+    source: embpy
+    vcc: false
+    in_matrix: false
+    ceiling: false
+    definition: |
+      **Is the overall map the same?** Pick two pairs of genes: do both spaces agree which pair is further
+      apart? QSI is the share of agreements. There is no shared anchor gene, so it compares the whole
+      distance matrices - the global geometry. 0.5 = unrelated, 1 = the same.
+
+      Precisely: `embpy.tl.qsi`, cosine distance, estimated from 20,000 sampled pairs of gene pairs
+      (seed 0).
+    formula: '\mathrm{QSI} = \Pr_{(i,j),(k,l)}\Big[\operatorname{sign}\big(d_X(i,j) - d_X(k,l)\big) = \operatorname{sign}\big(d_Y(i,j) - d_Y(k,l)\big)\Big]'
+    notes: |
+      Real data only (no predictions).
+
+  - id: linear_cka
+    label: linear CKA
+    short: Overall similarity structure
+    group: alignment
+    direction: higher
+    range: [0, 1]
+    chance: null
+    digits: 3
+    source: embpy
+    vcc: false
+    in_matrix: false
+    ceiling: false
+    definition: |
+      **Do the two spaces have the same overall similarity structure?** Linear centred kernel alignment
+      compares the gene-by-gene similarity matrices of the two spaces. 1 = equal up to rotation and
+      scale. It is sensitive to a few extreme genes, and its chance level depends on the dimensions.
+
+      Precisely: `embpy.tl.linear_cka` on the column-centred tables: ‖YᵀX‖²_F / (‖XᵀX‖_F ‖YᵀY‖_F).
+    formula: '\mathrm{CKA}(X,Y) = \frac{\lVert Y_c^{\top} X_c \rVert_F^{2}}{\lVert X_c^{\top} X_c \rVert_F\,\lVert Y_c^{\top} Y_c \rVert_F}'
+    notes: |
+      Real data only. No closed-form chance level: the value given as chance is a shuffled-gene null.
+
+  - id: procrustes
+    label: Procrustes
+    short: Match after best rotation
+    group: alignment
+    direction: higher
+    range: [0, 1]
+    chance: null
+    digits: 3
+    source: ours
+    vcc: false
+    in_matrix: false
+    ceiling: false
+    definition: |
+      **After rotating one space onto the other as well as possible, how well do they match?** 1 = equal
+      up to a rotation, a shift and a scale. This is the agreement the Procrustes fusion relies on.
+
+      Precisely: both tables centred and scaled to unit Frobenius norm; similarity *s* = the sum of the
+      singular values of XᵀY (the agreement after the best orthogonal rotation); the remaining error
+      after that rotation is √(2 − 2*s*). Computed with NumPy in the alignment analysis.
+    formula: 's = \lVert \tilde X^{\top} \tilde Y \rVert_{*},\qquad \tilde X = \frac{X - \bar X}{\lVert X - \bar X \rVert_F}'
+    notes: |
+      Real data only. No closed-form chance level: the value given as chance is a shuffled-gene null.
+
+  - id: cca_top10
+    label: CCA (top 10)
+    short: Shared linear directions
+    group: alignment
+    direction: higher
+    range: [0, 1]
+    chance: null
+    digits: 3
+    source: ours
+    vcc: false
+    in_matrix: false
+    ceiling: false
+    definition: |
+      **Do the two spaces share linear directions that hold for new genes?** Canonical correlation
+      analysis finds pairs of directions, one in each space, that are as correlated as possible. They are
+      fitted on a random half of the genes and their correlations measured on the other half (and the
+      other way round). The value is the mean of the top 10 held-out correlations. This is the agreement
+      the CCA fusion relies on.
+
+      Precisely: CCA with covariances regularised by 0.1 × their mean eigenvalue, fitted on one half,
+      top-10 canonical correlations on the other half; mean over the two directions of the split.
+    formula: '\mathrm{CCA}_{10} = \frac{1}{10}\sum_{c=1}^{10}\operatorname{corr}\big(X_{\mathrm{test}} a_c,\ Y_{\mathrm{test}} b_c\big)'
+    notes: |
+      Real data only. No closed-form chance level: the value given as chance is a shuffled-gene null.

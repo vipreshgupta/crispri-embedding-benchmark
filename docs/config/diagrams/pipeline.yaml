@@ -1,0 +1,113 @@
+# The prediction pipeline, from the screen to the metrics. Format: DEVELOPER.md "diagrams".
+# Layout: row 0 left to right (data and embeddings), row 1 right to left (prediction and scoring),
+# row 2 the real test cells that the prediction is scored against.
+
+title: The pipeline
+columns: 4
+nodes:
+  - id: screen
+    label: CRISPRi screen
+    sub: Perturb-seq, one cell line
+    col: 0
+    row: 0
+    kind: input
+    info: |
+      A genome-scale CRISPRi Perturb-seq screen of essential genes (Replogle–Nadig): each cell carries a
+      guide that knocks down one gene, and its whole transcriptome is read out. Four cell lines: K562,
+      RPE1, HepG2 and Jurkat. Up to 50 cells per knockdown and 4,000 control cells are kept.
+
+  - id: knockdowns
+    label: Knockdowns
+    sub: split into training and test
+    col: 1
+    row: 0
+    kind: process
+    info: |
+      The knockdowns of a line are split into 3 folds, 3 times with different random seeds. A test
+      knockdown is never seen in training: neither its cells nor anything chosen with them.
+
+  - id: embeddings
+    label: Gene embeddings
+    sub: 20 single, 9 in fusion
+    col: 2
+    row: 0
+    kind: input
+    info: |
+      One vector per knocked-down gene, made from outside knowledge about the gene: protein networks
+      (STRING), text (GenePT, WikiCrow, BERT, MiniLM), fitness across cancer cell lines (DepMap), other
+      gene priors (PoPS, Omics, gene2vec) and sequence models (ESM2, HyenaDNA). One, control-cell PCA,
+      comes from the screen's own control cells. Fusions combine nine of them.
+
+  - id: preprocess
+    label: Preprocessing
+    sub: L2 · z-score · PCA 50
+    col: 3
+    row: 0
+    kind: process
+    info: |
+      Optional L2 normalisation, z-scoring and PCA to 50 dimensions, fitted on the training knockdowns
+      only. Which options (and which model variant) to use is chosen in each fold by the inner
+      cross-validation.
+
+  - id: head
+    label: Prediction head
+    sub: kNN or ridge
+    col: 3
+    row: 1
+    kind: model
+    info: |
+      **kNN**: find the *k* most similar training knockdowns in the embedding and return real cells drawn
+      from them. **Ridge**: predict the knockdown's shift in a 50-dimensional PCA space of expression and
+      apply it to real control cells. *k* or α is chosen by the inner cross-validation (lowest energy
+      distance). kNN wins almost every fold.
+
+  - id: predicted
+    label: Predicted cells
+    sub: as many as the real knockdown has
+    col: 2
+    row: 1
+    kind: output
+    info: |
+      The prediction is a set of single cells, not one average profile: for a test knockdown with *n*
+      real cells, the model outputs *n* cells, so it can be scored exactly like real data.
+
+  - id: celleval
+    label: Cell Eval 2
+    sub: predicted vs real cells
+    col: 1
+    row: 1
+    kind: process
+    info: |
+      Cell Eval 2 (version 0.22.0) compares, for every test knockdown, the predicted cells with the real
+      cells, both relative to the control cells: pseudobulk changes, identity ranks, and
+      significance tests of every gene against the controls.
+
+  - id: real
+    label: Real test cells
+    sub: never seen in training
+    col: 1
+    row: 2
+    kind: input
+    info: |
+      The measured cells of the test knockdowns and the control cells of the same line. They are only
+      used here, for scoring.
+
+  - id: metrics
+    label: Metrics
+    sub: per knockdown → mean ± SD
+    col: 0
+    row: 1
+    kind: output
+    info: |
+      One value per knockdown and metric; the mean over the line's knockdowns gives one number per seed;
+      the site shows the mean ± SD over the 3 seeds. See the Metrics page for what each metric asks.
+
+edges:
+  - {from: screen, to: knockdowns}
+  - {from: knockdowns, to: embeddings, label: one gene each}
+  - {from: embeddings, to: preprocess}
+  - {from: preprocess, to: head}
+  - {from: head, to: predicted}
+  - {from: predicted, to: celleval}
+  - {from: real, to: celleval, label: held out}
+  - {from: celleval, to: metrics}

@@ -1,0 +1,119 @@
+# Nested cross-validation: 3 seeds x 3 outer folds; 3 inner folds inside every outer training set choose
+# the settings. Format: DEVELOPER.md "diagrams". Row 0: training side; row 2: test side.
+
+title: Nested cross-validation
+columns: 7
+nodes:
+  - id: all
+    label: All knockdowns
+    sub: of one cell line
+    col: 0
+    row: 1
+    kind: input
+    info: |
+      Every benchmarked knockdown of the line (for example 1,383 in K562). Knockdowns that name the same
+      gene would form one group and stay together; in these screens every knockdown is its own group.
+
+  - id: seeds
+    label: 3 seeds
+    sub: 0, 1 and 2
+    col: 1
+    row: 1
+    kind: process
+    info: |
+      The whole split is repeated with three random seeds. The spread between seeds is the "± SD" shown
+      next to every number on this site.
+
+  - id: outer
+    label: 3 outer folds
+    sub: each knockdown tested once per seed
+    col: 2
+    row: 1
+    kind: process
+    info: |
+      The knockdowns are shuffled and cut into three folds. Each fold is the test set once while the
+      other two are the training set, so every knockdown is predicted exactly once per seed by a model
+      that never saw it.
+
+  - id: train
+    label: Outer training set
+    sub: two thirds of the knockdowns
+    col: 3
+    row: 0
+    kind: input
+    info: |
+      Everything a model may learn from: the cells of these knockdowns, the control cells, and the
+      embeddings of their genes. Preprocessing (z-score, PCA) is fitted here only.
+
+  - id: inner
+    label: 3 inner folds
+    sub: inside the training set
+    col: 4
+    row: 0
+    kind: process
+    info: |
+      The training knockdowns are split again into three folds. Every candidate setting predicts each
+      inner fold from the other two, and the predicted cells are compared with the real ones.
+
+  - id: choose
+    label: Choose settings
+    sub: lowest energy distance
+    col: 5
+    row: 0
+    kind: process
+    info: |
+      The setting whose predicted cells are closest to the real cells - lowest energy distance, averaged
+      over the inner-validation knockdowns - wins: head (kNN or ridge), *k* or α, preprocessing and model
+      variant. For "Best single", also which embedding.
+
+  - id: fit
+    label: Final model
+    sub: chosen settings, all training knockdowns
+    col: 5
+    row: 1
+    kind: model
+    info: |
+      The chosen setting is applied to the whole outer training set (for kNN: neighbours are searched
+      among all training knockdowns; for ridge and the neural networks: refitted on all of them).
+
+  - id: test
+    label: Outer test set
+    sub: one third, never seen
+    col: 3
+    row: 2
+    kind: input
+    info: |
+      The test knockdowns: neither their cells nor any choice made with them is used before scoring.
+
+  - id: predict
+    label: Predict and score
+    sub: Cell Eval 2 per knockdown
+    col: 5
+    row: 2
+    kind: output
+    info: |
+      The final model predicts the cells of every test knockdown; Cell Eval 2 scores each one against
+      its real cells.
+
+  - id: average
+    label: Average
+    sub: mean per seed → mean ± SD
+    col: 6
+    row: 2
+    kind: output
+    info: |
+      Per seed, the three test folds together cover every knockdown once; the metric is averaged over
+      them. The site shows the mean ± SD over the 3 seeds (and for "all lines", the mean of the four
+      lines per seed first).
+
+edges:
+  - {from: all, to: seeds}
+  - {from: seeds, to: outer}
+  - {from: outer, to: train, label: 2 folds}
+  - {from: outer, to: test, label: 1 fold}
+  - {from: train, to: inner}
+  - {from: inner, to: choose}
+  - {from: choose, to: fit}
+  - {from: fit, to: predict}
+  - {from: test, to: predict}
+  - {from: predict, to: average}

@@ -1,0 +1,54 @@
+# Generalisation settings: what is seen in training (knockdown, cell line) and what is predicted.
+# Format: DEVELOPER.md "diagrams". Grid: col = cell line (0 seen, 1 unseen), row = knockdown (0 seen, 1 unseen).
+# Node kinds used in the diagrams: input, process, model, output, done, planned, note.
+
+title: Generalisation settings
+columns: 2
+nodes:
+  - id: train
+    label: Training data
+    sub: seen knockdown · seen cell line
+    col: 0
+    row: 0
+    kind: input
+    info: |
+      The knockdowns a model learns from, measured in the same cell line. Predicting them again would
+      only test memory, so they are never used for scoring.
+
+  - id: s1
+    label: S1 · planned
+    sub: seen knockdown · unseen cell line
+    col: 1
+    row: 0
+    kind: planned
+    info: |
+      **Planned.** The knockdown has been measured in other cell lines; predict its effect in a cell line
+      where it was not measured. Needs genes measured in several lines: 638 knockdowns appear in all four
+      lines, and 1,537 genes are measured in all four.
+
+  - id: s2
+    label: S2 · done
+    sub: unseen knockdown · seen cell line
+    col: 0
+    row: 1
+    kind: done
+    info: |
+      **What this site reports.** Predict the cells of a knockdown that no model saw in training, in a
+      cell line whose other knockdowns were seen. The only information about the new gene is its
+      embedding. Every number on this site is for this setting.
+
+  - id: s3
+    label: S3 · planned
+    sub: unseen knockdown · unseen cell line
+    col: 1
+    row: 1
+    kind: planned
+    info: |
+      **Planned, the hardest setting.** Neither the knockdown nor the cell line was seen in training:
+      the model must transfer both what it knows about the gene and what it knows about the cell line.
+
+edges:
+  - {from: train, to: s1, label: new cell line}
+  - {from: train, to: s2, label: new knockdown}
+  - {from: s1, to: s3, label: + new knockdown}
+  - {from: s2, to: s3, label: + new cell line}

@@ -1,0 +1,469 @@
+# The whole site: sections (top tabs) -> pages (left list) -> blocks (rendered top to bottom).
+# Add a page by adding an entry here; texts live in docs/content/<src>. Block types are the files in
+# docs/assets/js/components/. Common block keys: type, id, title, intro, howto, hint, source, width (full|half).
+# Page keys: id, label, summary, blocks, hidden (true = reachable by link and search, not in the page list).
+
+title: Gene embeddings × CRISPRi knockdowns
+subtitle: "Can gene embeddings predict the single-cell response to an unseen CRISPRi knockdown? 4 cell lines · 20 embeddings · 28 fusion runs (14 techniques)"
+repo: https://github.com/vipreshgupta/crispri-embedding-benchmark
+default: overview/summary
+lines:
+  - {id: k562, label: K562}
+  - {id: rpe1, label: RPE1}
+  - {id: hepg2, label: HepG2}
+  - {id: jurkat, label: Jurkat}
+
+# "Start here" reading path (the numbered box in overview/summary.md): the pager of these pages follows this
+# order and says "Next step k/N". A list groups pages into one step (step 2 = Task & pipeline + Metrics).
+path: [overview/summary, [setup/task, setup/metrics], single/matrix, fusion/matrix, [alignment/overview, alignment/vs-prediction]]
+
+# Old addresses of pages that moved (old section/page -> new section/page); links and bookmarks keep working.
+aliases:
+  alignment/umap: genes/umap
+  overview/changelog: reference/changelog
+  single/settings: setup/training
+  overview/update: reference/update
+
+sections:
+  - id: overview
+    label: Start here
+    pages:
+      - id: summary
+        label: Summary
+        summary: The study in one page - the answer, key findings, headline numbers and everything at a glance.
+        blocks:
+          - {type: markdown, src: overview/summary.md}
+          - {type: findings, title: Key findings, src: findings.yaml}
+          - type: kpis
+            title: Headline numbers
+            intro: Mean of the four cell lines, ± SD over 3 random splits. The bar under each number shows how far the model gets from Train Mean (0%) towards the Upper Bound (100%).
+            items:
+              - {label: STRING functional · identity, set: string_functional, metric: pds_cosine, line: all, compare: train_mean, gap: true}
+              - {label: Best single (chosen per fold) · identity, set: best_single, metric: pds_cosine, line: all, compare: train_mean, gap: true}
+              - {label: Best single (chosen per fold) · pattern, set: best_single, metric: delta_pearson, line: all, compare: train_mean, gap: true}
+              - {label: Best fusion · identity, set: fusion_mkl_knn, metric: pds_cosine, line: all, compare: string_functional, gap: true}
+              - {label: Best fusion · pooled R² (mean-trained), set: fusion_attention_mean_linear, metric: pooled_r2, line: all, compare: string_functional}
+              - {label: Upper Bound · identity, set: upper_bound, metric: pds_cosine, line: all}
+          - type: contrast-table
+            id: key-contrasts
+            title: Key contrasts
+            intro: Is a model really better than another? Paired difference over the same knockdowns, with a 95% bootstrap interval.
+            howto: Each row compares model A with model B on the same knockdowns (A − B). Blue = A better, red = A worse, when the 95% interval excludes 0; neutral when it includes 0. The small bar shows the interval around 0. Switch the columns between lines and metrics. Hover a cell for n and the two means; click for details. Model names open the model.
+            source: docs/data/contrasts.json (build/sources/contrasts.py) from the per-knockdown values; seed-0 DE values of Train Mean from the benchmark tables.
+            metric: pds_cosine
+          - type: benchmark-matrix
+            title: Everything at a glance
+            intro: The main single embeddings and fusions on the four main metrics. Open the full matrices under "Single embeddings" and "Fusion".
+            howto: Each row is a model, each column a cell line, one block per metric. Stronger colour = better within the metric. The bars on the right are the 4-line mean and how much of the gap between Train Mean (0) and the Upper Bound (1) the model closes. Hover any cell for its numbers; click for everything about it.
+            source: Cell Eval 2 per-knockdown metrics of the benchmark runs; Upper Bound from Cell Eval 2's data ceiling.
+            sets: {include: [string_functional, depmap_1178, genept_scaled, wikicrow, pops, esm2_650m, hyenadna, fusion_concat_knn, fusion_gcca_knn, fusion_procrustes_knn, fusion_stacking_knn, fusion_mkl_knn, fusion_attention_knn, fusion_attention_linear, fusion_transformer_linear]}
+            references: [train_mean, best_single, upper_bound]
+            metrics: [pds_cosine, delta_pearson, pooled_r2, de_wilcoxon_overlap]
+            metric_picker: false
+            sort: score
+            summary: [overall, gap]
+      - id: limitations
+        label: Limitations
+        summary: What the benchmark does not show yet - setting, gene set, selection, seeds and known issues.
+        blocks:
+          - {type: markdown, src: overview/limitations.md}
+      - id: guide
+        label: How to read this site
+        summary: Navigation, hover and click, colours, and what "mean ± SD" means here.
+        blocks:
+          - {type: markdown, src: overview/guide.md}
+      - id: roadmap
+        label: Roadmap
+        summary: What is done (unseen knockdown, seen cell line) and what comes next.
+        blocks:
+          - {type: markdown, src: overview/roadmap.md}
+          - {type: flow-diagram, title: Generalisation settings, src: diagrams/settings.yaml}
+
+  - id: setup
+    label: Setup
+    pages:
+      - id: task
+        label: Task & pipeline
+        summary: What is predicted, from what, and how it is scored.
+        blocks:
+          - {type: markdown, src: setup/task.md}
+          - {type: flow-diagram, title: The pipeline, src: diagrams/pipeline.yaml}
+      - id: metrics
+        label: Metrics
+        summary: Every metric in plain words, with formulas - Cell Eval 2, VCC and ours.
+        blocks:
+          - {type: markdown, src: setup/metrics.md}
+          - type: metric-cards
+            title: All metrics
+            howto: One card per metric, grouped by the question it answers (identity, pattern, error, DE genes, combined scores, alignment). The arrow says whether higher or lower is better; chance is the value of a random guess. Hover a card for the short definition; click it for the full definition, formula, the best models and the Upper Bound per line.
+          - {type: markdown, src: setup/metrics_more.md}
+      - id: baselines
+        label: Baselines & Upper Bound
+        summary: Train Mean, Perturb Mean, control cells, random embedding, Best single and the Upper Bound.
+        blocks:
+          - {type: markdown, src: setup/baselines.md}
+          - type: bar-chart
+            title: Baselines and references
+            sets: {include: [control_cells, train_mean, perturb_mean, random_embedding, best_single, upper_bound]}
+            metric: pds_cosine
+            metric_picker: true
+            lines: both
+            sort: registry
+            source: Cell Eval 2 per-knockdown metrics; Upper Bound from Cell Eval 2's data ceiling.
+      - id: embeddings
+        label: The 20 embeddings
+        summary: What each gene embedding is built from.
+        blocks:
+          - {type: markdown, src: setup/embeddings.md}
+          - {type: model-cards, title: Single embeddings, kinds: [single]}
+      - id: data
+        label: Data
+        summary: The four CRISPRi screens - knockdowns, cells, genes and overlap.
+        blocks:
+          - {type: markdown, src: setup/data.md}
+          - type: data-table
+            title: The four cell lines
+            source_data: dataset
+            source: singlecell/ of each line (prepared Perturb-seq data).
+      - id: splits
+        label: Splits
+        summary: How knockdowns are split into training and test sets (3 folds × 3 seeds, inner folds for settings).
+        blocks:
+          - {type: markdown, src: setup/splits.md}
+          - {type: flow-diagram, title: Nested cross-validation, src: diagrams/splits.yaml}
+      - id: training
+        label: Prediction heads & settings
+        summary: kNN and ridge heads, the settings grid, and what each model chose in each fold.
+        blocks:
+          - {type: markdown, src: setup/training.md}
+          - type: data-table
+            title: Settings chosen in each fold
+            source_data: settings-single
+            source: "`cell_benchmark/{embedding}/selection.parquet` and the run manifests."
+
+  - id: single
+    label: Single embeddings
+    pages:
+      - id: matrix
+        label: Single-embedding matrix
+        summary: All 20 embeddings × 4 cell lines × the main metrics, with Train Mean and the Upper Bound.
+        blocks:
+          - {type: markdown, src: single/matrix.md}
+          - type: benchmark-matrix
+            id: single-matrix
+            title: Single embeddings
+            howto: One row per embedding, grouped by type (network, text, fitness, other, sequence) and sorted by the 4-line mean within each metric block. Stronger colour = better within the metric; grey hatched cells have no value (the reason is in the tooltip). The bars on the right give the 4-line mean (the dashed line is Train Mean) and the share of the gap between Train Mean (0%) and the Upper Bound (100%) that the model closes. Hover a cell for its numbers; click it for every seed, the rank, the differences to Train Mean and Best single, and its knockdowns.
+            source: Cell Eval 2 per-knockdown metrics (cell_benchmark/stats/selected.parquet, baselines.parquet).
+            sets: {kinds: [single]}
+            references: [train_mean, best_single, upper_bound]
+            metrics: [pds_cosine, delta_pearson, pooled_r2, de_wilcoxon_overlap]
+            metric_picker: true
+            sort: score
+            group_by: true
+            summary: [overall, gap]
+            planned_columns:
+              - {label: "S1 · seen knockdown, unseen line", note: planned}
+              - {label: "S3 · unseen knockdown, unseen line", note: planned}
+          - {type: markdown, src: single/matrix_more.md}
+      - id: ranking
+        label: Ranking
+        summary: The 20 embeddings ranked on any metric, overall or per cell line.
+        blocks:
+          - type: bar-chart
+            title: Ranking of the single embeddings
+            sets: {kinds: [single]}
+            metric: pds_cosine
+            metric_picker: true
+            lines: both
+            reference: train_mean
+            sort: value
+            source: Cell Eval 2 per-knockdown metrics, mean over knockdowns, mean ± SD over 3 seeds.
+      - id: distributions
+        label: Per-knockdown spread
+        summary: How the scores of single knockdowns spread for each embedding.
+        blocks:
+          - type: distribution
+            title: Spread over knockdowns
+            sets: {include: [train_mean, best_single, string_functional, depmap_1178, genept_scaled, wikicrow, pops, esm2_650m, hyenadna]}
+            metric: pds_cosine
+            metric_picker: true
+            line: k562
+            line_picker: true
+            source: docs/data/knockdowns (mean over seeds per knockdown).
+      - id: vcc
+        label: VCC & Cell Eval 2 scores
+        summary: The Virtual Cell Challenge metrics (DE overlap, PDS, MAE) and the combined scores.
+        blocks:
+          - {type: markdown, src: single/vcc.md}
+          - type: benchmark-matrix
+            title: VCC metrics and combined scores
+            sets: {kinds: [single]}
+            references: [train_mean, best_single, upper_bound]
+            metrics: [de_wilcoxon_overlap, pds_l1, delta_mae, vcc_score, ce2_score]
+            metric_picker: true
+            sort: score
+            summary: [overall]
+            source: Cell Eval 2 per-knockdown metrics; combined scores with Cell Eval 2's scoring functions against Train Mean.
+
+  - id: fusion
+    label: Fusion
+    pages:
+      - id: matrix
+        label: Fusion matrix
+        summary: Every fusion run × 4 cell lines, against STRING alone, Best single, Train Mean and the Upper Bound.
+        blocks:
+          - {type: markdown, src: fusion/matrix.md}
+          - type: benchmark-matrix
+            id: fusion-matrix
+            title: Fusion runs
+            howto: One row per fusion run (STRING functional alone is the bar to clear), sorted by the 4-line mean within each metric block. Stronger colour = better within the metric; grey hatched cells have no value. The bars on the right give the 4-line mean (dashed line = Train Mean) and the share of the gap between Train Mean (0%) and the Upper Bound (100%) that is closed. "Show all runs" adds the other heads, variants and runs with a known issue. Hover a cell for its numbers; click for details.
+            sets: {kinds: [fusion], include: [string_functional]}
+            references: [train_mean, best_single, upper_bound]
+            metrics: [pds_cosine, delta_pearson, pooled_r2, de_wilcoxon_overlap]
+            metric_picker: true
+            show_all_toggle: true
+            sort: score
+            summary: [overall, gap]
+            source: Cell Eval 2 per-knockdown metrics of the fusion runs (`fusion_benchmark/{run}/selected`).
+          - type: contrast-table
+            id: key-contrasts
+            title: Key contrasts
+            intro: Is a fusion really better than STRING alone? Paired difference over the same knockdowns, with a 95% bootstrap interval.
+            howto: Each row compares model A with model B on the same knockdowns (A − B). Blue = A better, red = A worse, when the 95% interval excludes 0; neutral when it includes 0. The small bar shows the interval around 0. Switch the columns between lines and metrics. Hover a cell for n and the two means; click for details. Model names open the model.
+            source: docs/data/contrasts.json (build/sources/contrasts.py) from the per-knockdown values; seed-0 DE values of Train Mean from the benchmark tables.
+            metric: pds_cosine
+            contrasts: [mkl_vs_string, attention_knn_vs_string, concat_knn_vs_string, attention_mean_vs_string, attention_rank_linear, attention_rank_knn]
+          - {type: markdown, src: fusion/matrix_more.md}
+          - type: benchmark-matrix
+            title: Combined scores of the fusions
+            intro: The VCC score and the Cell Eval 2 score of each fusion run, with the DE-gene overlap they lean on - the composite view of the same runs.
+            howto: As the matrix above, on the combined scores. Both are computed with Cell Eval 2's scoring functions against Train Mean of the same line and seed (0 = Train Mean). Hover a cell for its numbers; click for details.
+            sets: {kinds: [fusion], include: [string_functional]}
+            references: [train_mean, best_single]
+            metrics: [vcc_score, ce2_score, de_wilcoxon_overlap]
+            metric_picker: false
+            show_all_toggle: true
+            sort: score
+            summary: [overall]
+            source: Cell Eval 2 per-knockdown metrics of the fusion runs; combined scores with Cell Eval 2's scoring functions against Train Mean.
+      - id: methods
+        label: Fusion methods
+        summary: Early, middle, late and learned fusion - how each method combines the nine embeddings.
+        blocks:
+          - {type: markdown, src: fusion/methods.md}
+          - {type: flow-diagram, title: Where the embeddings are combined, src: diagrams/fusion_stages.yaml}
+          - {type: model-cards, title: Fusion runs, kinds: [fusion]}
+      - id: heads
+        label: Heads matter most
+        summary: The same fusion with a kNN, ridge, linear or mean-trained head.
+        blocks:
+          - {type: markdown, src: fusion/heads.md}
+          - type: bar-chart
+            title: Same fusion, different heads
+            intro: "Caution for the DE metrics: the kNN head and Train Mean emit real cells, while the shift heads (ridge, linear) emit scaled control cells with fractional counts, which changes the Wilcoxon tests behind the DE metrics. Compare heads on pds, delta Pearson and pooled R² first."
+            sets: {include: [fusion_concat_knn, fusion_concat_ridge, fusion_concat_mean_knn, fusion_concat_mean_ridge, fusion_concat_linear_linear, fusion_attention_knn, fusion_attention_linear, fusion_attention_mean_linear]}
+            metric: delta_pearson
+            metric_picker: true
+            lines: both
+            reference: train_mean
+            sort: registry
+      - id: attention
+        label: Attention pooling
+        summary: The attention network, its learned weights, what its linear head does, and the identity-loss test.
+        blocks:
+          - {type: markdown, src: fusion/attention.md}
+          - {type: flow-diagram, title: Attention pooling network, src: diagrams/attention.yaml}
+          - type: weights-chart
+            title: Learned attention weights per embedding
+            howto: One row per embedding, one thin bar per cell line - the mean weight the network gives it over the line's folds (± SD over the folds), sorted by the mean over the lines. The dashed line is the uniform weight (1 / number of embeddings); an embedding above it gets more than an equal share. Pick the run above the chart. Hover a bar for the numbers; click an embedding for its details.
+            sets: [fusion_attention_linear, fusion_attention_knn, fusion_gated_linear]
+            source: view_weights recorded in each fold's choices (`fusion_benchmark/{run}/selected/s*/choices.jsonl`).
+          - {type: markdown, src: fusion/attention_more.md}
+          - {type: markdown, src: fusion/attention_rank.md}
+          - type: bar-chart
+            title: Identity loss test (K562)
+            sets: {include: [fusion_attention_linear, fusion_attention_rank_linear, fusion_attention_knn, fusion_attention_rank_knn, string_functional, best_single]}
+            metric: pds_cosine
+            metric_picker: true
+            lines: per-line
+            line_filter: [k562]
+            reference: train_mean
+            sort: registry
+      - id: transformer
+        label: Transformer
+        summary: The self-attention fusion - tokens, layers and results.
+        blocks:
+          - {type: markdown, src: fusion/transformer.md}
+          - {type: flow-diagram, title: Transformer fusion, src: diagrams/transformer.yaml}
+      - id: controls
+        label: Control runs
+        summary: Leave-one-embedding-out, random and shuffled embeddings - what each embedding adds.
+        blocks:
+          - {type: markdown, src: fusion/controls.md}
+          - type: bar-chart
+            title: Leave-one-out and capacity checks - Concatenation (kNN)
+            sets: {kinds: [control], base: fusion_concat_knn}
+            delta_to: fusion_concat_knn
+            metric: pds_cosine
+            metric_picker: true
+            lines: overall
+            sort: value
+          - type: bar-chart
+            title: Leave-one-out and capacity checks - Attention pooling (linear)
+            sets: {kinds: [control], base: fusion_attention_linear}
+            delta_to: fusion_attention_linear
+            metric: pds_cosine
+            metric_picker: true
+            lines: overall
+            sort: value
+      - id: all-runs
+        label: All runs (table)
+        summary: Every fusion and control run with every metric, sortable.
+        blocks:
+          - type: data-table
+            title: All fusion runs
+            source_data: scores
+            sets: {kinds: [fusion, control]}
+            line_picker: true
+
+  - id: alignment
+    label: Why it works
+    pages:
+      - id: overview
+        label: What alignment shows
+        summary: Does an embedding put genes in the same neighbourhoods as their real responses?
+        blocks:
+          - {type: markdown, src: alignment/overview.md}
+          - type: heatmap
+            title: Alignment with the real responses
+            source_data: alignment-response
+            measures: [mutual_knn, tsi, qsi]
+            howto: "Each cell is one space in one cell line, for one measure. White = chance; darker = better, on one fixed colour scale per measure (dark = the best value of that measure). The three measures go from local to global: shared neighbours (do the 10 nearest genes match?), TSI (seen from each gene, are the other genes in the same order of distance?) and QSI (is the overall map the same?). Hover a cell for its numbers, click for details."
+            source: embpy.tl.alignment on the real responses (alignment analysis).
+          - {type: markdown, src: alignment/overview_more.md}
+      - id: vs-prediction
+        label: Alignment vs prediction
+        summary: Do embeddings whose geometry matches the real responses also predict unseen knockdowns better?
+        blocks:
+          - {type: markdown, src: alignment/vs_prediction.md}
+          - type: xy-scatter
+            id: alignment-vs-prediction
+            title: Alignment vs benchmark result
+            intro: Each point is an embedding (or fused space). x = how well its geometry matches the real responses; y = how well the model built on it predicts unseen knockdowns.
+            howto: Pick the alignment measure (x), the benchmark metric (y) and the line. Points are coloured by model group; diamonds are fused spaces, paired with the kNN fusion run on the same space. The chips below give Spearman ρ per line for the current pair (single embeddings, and with the fused spaces); click one to show that line. Hover a point for its numbers, click it for the model.
+            source: docs/data/alignment_vs_prediction.json (build/sources/alignment_vs_prediction.py) from alignment.json and scores.json.
+            source_data: alignment_vs_prediction.json
+            x_options: [mutual_knn, qsi, tsi, linear_cka]
+            y_options: [pds_cosine, delta_pearson]
+            x: mutual_knn
+            y: pds_cosine
+            line: all
+            trend: true
+      - id: depmap
+        label: Why DepMap is global
+        summary: DepMap encodes how strongly a knockdown changes the cells more than which genes change.
+        blocks:
+          - {type: markdown, src: alignment/depmap.md}
+          - type: bar-chart
+            id: depmap-strength
+            title: How well each embedding predicts response strength
+            source_data: depmap-strength
+            howto: One bar per embedding - the cross-validated Spearman correlation between predicted and real log response strength, per cell line. 0 = no information about strength. Hover a bar for its numbers; click for the model.
+            source: 5-fold cross-validated ridge from each embedding to log response strength (Spearman).
+          - {type: markdown, src: alignment/depmap_more.md}
+      - id: pairs
+        label: Embedding vs embedding
+        summary: Which embeddings carry the same information as each other.
+        blocks:
+          - {type: markdown, src: alignment/pairs.md}
+          - type: heatmap
+            title: Embedding vs embedding
+            source_data: alignment-pairs
+            measures: [mutual_knn, tsi, qsi, linear_cka, procrustes, cca_top10]
+      - id: measures
+        label: All six measures
+        summary: Shared neighbours, TSI, QSI, CKA, Procrustes and CCA for every space and line.
+        blocks:
+          - {type: markdown, src: alignment/measures.md}
+          - type: heatmap
+            title: All alignment measures
+            source_data: alignment-response
+            measures: [mutual_knn, tsi, qsi, linear_cka, procrustes, cca_top10]
+
+  - id: genes
+    label: Explore
+    pages:
+      - id: explorer
+        label: Gene explorer
+        summary: Search any knockdown - its response, neighbours and every model's result.
+        blocks:
+          - type: gene-explorer
+            title: Gene explorer
+            line: k562
+      - id: groups
+        label: Predictable knockdowns
+        summary: Results by response strength and response group - which knockdowns are predictable?
+        blocks:
+          - {type: markdown, src: genes/groups.md}
+          - type: group-table
+            id: predictable
+            title: Which knockdowns are predictable?
+            intro: The gain of the embeddings over Train Mean by response-strength quartile and by response group.
+            howto: Pick a line and a metric. The first table splits the knockdowns into four quartiles of response strength (Q1 = weakest); the second into the 20 response groups, sorted by the gain of the chosen model. Bars show the paired gain over Train Mean (whisker = 95% bootstrap interval, bold = excludes 0). Hover a group name for its GO term; click it for its knockdowns.
+            source: docs/data/predictability.json (build/sources/predictability.py) from the per-knockdown values (knockdowns/LINE.json) and the response groups (spaces/LINE.json).
+            sets: [string_functional, best_single, fusion_mkl_knn]
+            sort_by: string_functional
+      - id: umap
+        label: UMAP explorer
+        summary: Every knockdown as a point in each space - hover a gene, click for its full record.
+        blocks:
+          - {type: markdown, src: alignment/umap.md}
+          - type: scatter-explorer
+            title: UMAP explorer
+            howto: Start with the real responses - the coloured groups are knockdowns with similar effects. Then switch the space to STRING functional; if the colours stay together, the embedding puts genes with similar effects close together, which is what the kNN head needs. Compare with HyenaDNA, which is near chance on every alignment measure. For DepMap, also colour by response strength. Hover a point for the gene; click it for its full record.
+            line: k562
+            space: response
+            colour: group
+            source: embpy.tl.compute_umap and embpy.tl.nearest_neighbors_table on the alignment gene set.
+          - {type: markdown, src: alignment/umap_more.md}
+      - id: compare
+        label: Compare two models
+        summary: One dot per knockdown - where does model A beat model B?
+        blocks:
+          - type: compare-models
+            title: Compare two models
+            a: string_functional
+            b: fusion_attention_knn
+            metric: pds_cosine
+            line: k562
+
+  - id: reference
+    label: Reference
+    pages:
+      - id: glossary
+        label: Glossary
+        summary: Every term used on this site.
+        blocks:
+          - {type: markdown, src: reference/glossary.md}
+      - id: methods
+        label: Full methods
+        summary: The complete methods in one place.
+        blocks:
+          - {type: markdown, src: reference/methods.md}
+      - id: sources
+        label: Data sources & build
+        summary: Where every number comes from and when the data was built.
+        blocks:
+          - {type: markdown, src: reference/sources.md}
+          - {type: data-table, title: Data files, source_data: manifest}
+      - id: changelog
+        label: What's new
+        summary: Dated list of additions to the site.
+        blocks:
+          - {type: markdown, src: overview/changelog.md}
+      - id: update
+        label: Updating this site
+        summary: How to add results, pages, models and metrics.
+        hidden: true
+        blocks:
+          - {type: markdown, src: reference/update.md}

@@ -1,0 +1,86 @@
+# Key findings, shown as cards on the summary page (block type `findings`).
+#
+# Fields: id (unique), title (short), text (markdown, 1-3 sentences; may use the live macros
+# {{v:SET:METRIC:LINE}} and the terms [[model:ID]], [[metric:ID]], [[page:SECTION/PAGE|label]]),
+# value (the big number on the card: a set from models.yaml, a metric from metrics.yaml and a line id
+# or "all"), link ("section/page" of the page with the evidence), anchor (optional: the id of the block
+# on that page that holds the evidence; "See the evidence" then jumps to it).
+#
+# At most six cards, ordered by importance: identity -> function vs sequence -> fusion -> heads -> DepMap.
+#
+# Numbers in the texts are live macros, so the cards stay correct after a rebuild. Numbers that are not
+# in docs/data/scores.json (counts, alignment values, correlations) are typed and come from the analyses
+# described on the linked pages.
+
+findings:
+  - id: partly-predictable
+    title: Responses are partly predictable
+    text: >-
+      From the embedding of the knocked-down gene alone, [[model:string_functional]] picks out the right
+      knockdown well above chance: [[metric:pds_cosine]] {{v:string_functional:pds_cosine:all}} against
+      {{v:train_mean:pds_cosine:all}} for [[model:train_mean]] - {{g:string_functional:pds_cosine:all}} of
+      the way to the [[model:upper_bound]] ({{v:upper_bound:pds_cosine:all}}). Predictions get the pattern
+      partly right ([[metric:delta_pearson]] {{v:string_functional:delta_pearson:all}}) but rarely name the
+      exact genes that change ([[metric:de_wilcoxon_overlap]]
+      {{v:string_functional:de_wilcoxon_overlap:all}}).
+    value: {set: string_functional, metric: pds_cosine, line: all}
+    link: single/matrix
+    anchor: single-matrix
+
+  - id: best-single-mismatch
+    title: The chosen embedding is not always the best
+    text: >-
+      [[model:best_single]] picks, in each fold, the embedding with the lowest inner energy distance. It
+      reaches {{v:best_single:pds_cosine:all}}, below STRING alone, mainly because it picks DepMap in
+      [[line:rpe1]] ({{v:best_single:pds_cosine:rpe1}} vs {{v:string_functional:pds_cosine:rpe1}}).
+      Selecting on one measure and scoring on another costs identity.
+    value: {set: best_single, metric: pds_cosine, line: rpe1}
+    link: setup/training
+
+  - id: function-beats-sequence
+    title: Function beats sequence
+    text: >-
+      Embeddings of what a gene does - its protein network ([[model:string_functional]]), text
+      ([[model:genept_scaled]]) or fitness profile ([[model:depmap_1178]]) - carry the signal. The protein
+      model [[model:esm2_650m]] carries a small but clear signal ({{v:esm2_650m:pds_cosine:all}},
+      {{g:esm2_650m:pds_cosine:all}} of the way to the Upper Bound); the DNA model [[model:hyenadna]] is at
+      chance ({{v:hyenadna:pds_cosine:all}}). Co-expression ([[model:gene2vec]]) and control-cell PCA are as
+      weak as the sequence models.
+    value: {set: esm2_650m, metric: pds_cosine, line: all}
+    link: single/ranking
+
+  - id: fusion-small-gain
+    title: Fusion adds a little
+    text: >-
+      The best fusion on identity, [[model:fusion_mkl_knn]] ({{v:fusion_mkl_knn:pds_cosine:all}}), is 0.01
+      to 0.02 above STRING alone in every line; most fusions stay at STRING's level. The error falls most
+      with a head trained on pseudobulks: [[metric:pooled_r2]]
+      {{v:fusion_attention_mean_linear:pooled_r2:all}} for [[model:fusion_attention_mean_linear]], against
+      {{v:string_functional:pooled_r2:all}} for STRING alone.
+    value: {set: fusion_mkl_knn, metric: pds_cosine, line: all}
+    link: fusion/matrix
+    anchor: key-contrasts
+
+  - id: head-matters-most
+    title: The head matters more than the fusion
+    text: >-
+      Copying the real cells of the most similar training knockdowns (kNN) was chosen in 841 of 864 fold
+      choices of the single embeddings. With the same attention network, the kNN head reaches
+      {{v:fusion_attention_knn:delta_pearson:all}} on [[metric:delta_pearson]]; the linear head trained on
+      single cells only {{v:fusion_attention_linear:delta_pearson:all}}, below Train Mean
+      ({{v:train_mean:delta_pearson:all}}). Trained on pseudobulks, the same network recovers
+      ({{v:fusion_attention_mean_linear:delta_pearson:all}}).
+    value: {set: fusion_attention_knn, metric: delta_pearson, line: all}
+    link: fusion/heads
+
+  - id: depmap-strength
+    title: DepMap knows how strong, partly
+    text: >-
+      [[model:depmap_1178]] matches the large-scale layout of the responses best on QSI and TSI (QSI about
+      0.60) but shares few close neighbours with them, and predicts less well than STRING. Part of its
+      global lead is response strength: its essentiality follows how strongly a knockdown changes the cells
+      (Spearman −0.41 to −0.59), not which genes change. Shared neighbours, not global layout, track the
+      benchmark ([[page:alignment/vs-prediction|Alignment vs prediction]]).
+    value: {set: depmap_1178, metric: pds_cosine, line: all}
+    link: alignment/depmap
+    anchor: depmap-strength
