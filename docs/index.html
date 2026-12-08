@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-GB" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The title, navigation and pages come from config/site.yaml at run time; this is the fallback. -->
+  <title>Gene embeddings × CRISPRi knockdowns</title>
+  <meta name="description" content="Interactive results atlas: how well gene embeddings predict the single-cell response to an unseen CRISPRi knockdown in four Replogle–Nadig cell lines. Every number can be hovered and clicked.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f5f2">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Gene embeddings × CRISPRi knockdowns">
+  <meta property="og:description" content="Interactive results atlas: gene embeddings predicting single-cell CRISPRi knockdown responses in four cell lines.">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+
+  <!-- Theme before first paint (no flash): stored choice, else the system setting. Same storage key as core/state.js. -->
+  <script>
+    (function () {
+      var pref = 'auto';
+      try { pref = JSON.parse(window.localStorage.getItem('atlas:theme')) || 'auto'; } catch (e) { /* storage blocked */ }
+      var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+
+  <!-- Web fonts load without blocking anything (media="print" until loaded): a slow or blocked font
+       server must never hold up the site. Until they arrive the system fonts of site.css are used. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="assets/vendor/katex-0.16.11/katex.min.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+
+  <!-- Pinned third-party libraries (classic scripts that set globals; see assets/vendor/README.md).
+       `defer` keeps their order and runs them before the module below. -->
+  <script defer src="assets/vendor/js-yaml-4.1.0.min.js"></script>
+  <script defer src="assets/vendor/marked-12.0.2.min.js"></script>
+  <script defer src="assets/vendor/purify-3.1.6.min.js"></script>
+  <script defer src="assets/vendor/katex-0.16.11/katex.min.js"></script>
+  <script defer src="assets/vendor/katex-0.16.11/auto-render.min.js"></script>
+  <script defer src="assets/vendor/plotly-2.35.2.min.js"></script>
+  <script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="app" class="app">
+    <div class="boot" role="status">
+      <img class="boot-mark" src="assets/img/favicon.svg" alt="">
+      <p class="boot-msg">Loading the results atlas…</p>
+      <noscript><p>This site needs JavaScript to show its interactive results.</p></noscript>
+    </div>
+  </div>
+  <script>
+    // If the main module cannot start at all (for example when the page is opened as a file:// URL,
+    // where browsers block ES modules), say so instead of showing "Loading…" forever.
+    window.addEventListener('error', function (e) {
+      if (window.atlas) return;
+      var msg = document.querySelector('.boot-msg');
+      if (msg) msg.textContent = 'The site could not start: ' + (e.message || 'a script failed to load') + '.';
+    });
+    if (location.protocol === 'file:') {
+      var m = document.querySelector('.boot-msg');
+      if (m) m.textContent = 'Open this site through a web server (for example: python -m http.server -d docs), not as a file.';
+    }
+  </script>
+</body>
+</html>
