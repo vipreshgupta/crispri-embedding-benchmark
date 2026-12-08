@@ -1,0 +1,11 @@
+# local input locations (machine specific)
+build/paths.local.yaml
+# intermediate results of heavy computations
+build/cache/
+# test artefacts
+tests/screenshots/
+tests/report/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
