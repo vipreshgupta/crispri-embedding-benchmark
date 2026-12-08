@@ -54,7 +54,7 @@ sections:
           - type: benchmark-matrix
             title: Everything at a glance
             intro: The main single embeddings and fusions on the four main metrics. Open the full matrices under "Single embeddings" and "Fusion".
-            howto: Each row is a model, each column a cell line, one block per metric. Stronger colour = better within the metric. The bars on the right are the 4-line mean and how much of the gap between Train Mean (0) and the Upper Bound (1) the model closes. Hover any cell for its numbers; click for everything about it.
+            howto: Each row is a model, each column a cell line, one block per metric. Stronger colour = better within the metric. The bars on the right are the 4-line mean and how much of the gap between Train Mean (0) and the Upper Bound (1) the model closes. Hover any cell to enlarge it - its row and column stay highlighted - and see its numbers; click for everything about it.
             source: Cell Eval 2 per-knockdown metrics of the benchmark runs; Upper Bound from Cell Eval 2's data ceiling.
             sets: {include: [string_functional, depmap_1178, genept_scaled, wikicrow, pops, esm2_650m, hyenadna, fusion_concat_knn, fusion_gcca_knn, fusion_procrustes_knn, fusion_stacking_knn, fusion_mkl_knn, fusion_attention_knn, fusion_attention_linear, fusion_transformer_linear]}
             references: [train_mean, best_single, upper_bound]
@@ -152,7 +152,7 @@ sections:
           - type: benchmark-matrix
             id: single-matrix
             title: Single embeddings
-            howto: One row per embedding, grouped by type (network, text, fitness, other, sequence) and sorted by the 4-line mean within each metric block. Stronger colour = better within the metric; grey hatched cells have no value (the reason is in the tooltip). The bars on the right give the 4-line mean (the dashed line is Train Mean) and the share of the gap between Train Mean (0%) and the Upper Bound (100%) that the model closes. Hover a cell for its numbers; click it for every seed, the rank, the differences to Train Mean and Best single, and its knockdowns.
+            howto: One row per embedding, grouped by type (network, text, fitness, other, sequence) and sorted by the 4-line mean within each metric block. Stronger colour = better within the metric; grey hatched cells have no value (the reason is in the tooltip). The bars on the right give the 4-line mean (the dashed line is Train Mean) and the share of the gap between Train Mean (0%) and the Upper Bound (100%) that the model closes. Hover a cell to enlarge it (its row and column stay highlighted) and see its numbers; click it for every seed, the rank, the differences to Train Mean and Best single, and its knockdowns.
             source: Cell Eval 2 per-knockdown metrics (cell_benchmark/stats/selected.parquet, baselines.parquet).
             sets: {kinds: [single]}
             references: [train_mean, best_single, upper_bound]
@@ -216,7 +216,7 @@ sections:
           - type: benchmark-matrix
             id: fusion-matrix
             title: Fusion runs
-            howto: One row per fusion run (STRING functional alone is the bar to clear), sorted by the 4-line mean within each metric block. Stronger colour = better within the metric; grey hatched cells have no value. The bars on the right give the 4-line mean (dashed line = Train Mean) and the share of the gap between Train Mean (0%) and the Upper Bound (100%) that is closed. "Show all runs" adds the other heads, variants and runs with a known issue. Hover a cell for its numbers; click for details.
+            howto: One row per fusion run (STRING functional alone is the bar to clear), sorted by the 4-line mean within each metric block. Stronger colour = better within the metric; grey hatched cells have no value. The bars on the right give the 4-line mean (dashed line = Train Mean) and the share of the gap between Train Mean (0%) and the Upper Bound (100%) that is closed. "Show all runs" adds the other heads, variants and runs with a known issue. Hover a cell to enlarge it and see its numbers; click for details.
             sets: {kinds: [fusion], include: [string_functional]}
             references: [train_mean, best_single, upper_bound]
             metrics: [pds_cosine, delta_pearson, pooled_r2, de_wilcoxon_overlap]
@@ -338,7 +338,7 @@ sections:
             title: Alignment with the real responses
             source_data: alignment-response
             measures: [mutual_knn, tsi, qsi]
-            howto: "Each cell is one space in one cell line, for one measure. White = chance; darker = better, on one fixed colour scale per measure (dark = the best value of that measure). The three measures go from local to global: shared neighbours (do the 10 nearest genes match?), TSI (seen from each gene, are the other genes in the same order of distance?) and QSI (is the overall map the same?). Hover a cell for its numbers, click for details."
+            howto: "Each cell is one space in one cell line, for one measure. Background colour = chance; stronger blue = better, on one fixed colour scale per measure (strongest blue = the best value of that measure). The three measures go from local to global: shared neighbours (do the 10 nearest genes match?), TSI (seen from each gene, are the other genes in the same order of distance?) and QSI (is the overall map the same?). Hover a cell to enlarge it and highlight its row and column, with its numbers; click for details."
             source: embpy.tl.alignment on the real responses (alignment analysis).
           - {type: markdown, src: alignment/overview_more.md}
       - id: vs-prediction
@@ -420,7 +420,7 @@ sections:
           - {type: markdown, src: alignment/umap.md}
           - type: scatter-explorer
             title: UMAP explorer
-            howto: Start with the real responses - the coloured groups are knockdowns with similar effects. Then switch the space to STRING functional; if the colours stay together, the embedding puts genes with similar effects close together, which is what the kNN head needs. Compare with HyenaDNA, which is near chance on every alignment measure. For DepMap, also colour by response strength. Hover a point for the gene; click it for its full record.
+            howto: Start with the real responses - the coloured groups are knockdowns with similar effects. Then switch the space to STRING functional; if the colours stay together, the embedding puts genes with similar effects close together, which is what the kNN head needs. Compare with HyenaDNA, which is near chance on every alignment measure. For DepMap, also colour by response strength. Hover a point for the gene - the magnifier above the pointer shows that area enlarged with gene names (Off, 2×, 3× or 5×). Click a point for its full record.
             line: k562
             space: response
             colour: group

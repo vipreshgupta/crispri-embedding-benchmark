@@ -15,7 +15,7 @@ docs/                    the website (GitHub Pages serves this folder)
   index.html             shell: loads CSS, vendor libraries, assets/js/main.js
   assets/css/site.css    all styles (theme tokens at the top)
   assets/js/main.js      boot: load configs, build navigation, route, render blocks
-  assets/js/core/        shared services (registry, data, details, tooltip, state, router, ui, format, colours, markdown, plotly)
+  assets/js/core/        shared services (registry, data, details, tooltip, state, router, ui, format, colours, markdown, plotly, zoom)
   assets/js/components/  one file per block type; index.js imports them all
   assets/vendor/         pinned third-party libraries (no CDN needed at run time)
   config/                site.yaml, models.yaml, metrics.yaml, findings.yaml, diagrams/*.yaml
@@ -309,6 +309,11 @@ ctx.format        // num(v, digits), metric(id, v), meanSd({mean, sd}, id), pct(
 ctx.colours       // group(id), model(id), shade(hex, t), textOn(hex), token(name), sequential(t), diverging(t)
 ctx.md            // render(el, markdownText) with macros (below) and KaTeX
 ctx.plotly        // layout(overrides), config(overrides), hoverlabel() — theme-aware Plotly defaults
+ctx.zoom          // hover zoom (core/zoom.js), mouse/trackpad only:
+                  // table(tableEl, {cells: 'td.x', scale}) — enlarged copy of the hovered cell + its row and
+                  //   column highlighted; give the cells and header cells of a column the same `data-zc`
+                  // lens(plotEl, {magnification(), label(customdata), selected()}) — round magnifier with
+                  //   point names for any Plotly scatter; ctx.plotly.purge removes it
 ```
 
 `Scores` (from `ctx.data.scores()`):
@@ -392,6 +397,9 @@ open in it, matching items say "in RPE1"); stop-words (how, is, the, what, of, i
 * Layout: top bar (title, section tabs, search, theme toggle) · left sub-page list · content ·
   right details drawer (≥ 1280 px it pushes the content aside: `body.drawer-open .main` gets right padding;
   below that it overlays). Tooltips follow the pointer.
+* Hover zoom: heatmap tables (alignment heatmaps, benchmark matrix) enlarge the hovered cell and fade
+  everything but its row and column; the UMAP explorer has a magnifier (Off / 2× / 3× / 5×, kept in the
+  browser as `pref.lens`). New tables or scatter plots opt in with one `ctx.zoom.table` / `ctx.zoom.lens` call.
 
 ## Writing style
 Plain language, short sentences, British spelling. Say "knockdown" for a perturbation and
@@ -405,7 +413,8 @@ machine paths or internal host names anywhere in the repository.
   independent code and compares them with `docs/data`.
 * `tests/test_site.py` serves `docs/`, opens every page of `site.yaml` in headless Edge/Chromium
   (Playwright), fails on console errors or error boxes, hovers and clicks the first mark of each
-  interactive block, and saves screenshots to `tests/screenshots/` (light and dark).
+  interactive block, checks the hover zoom (enlarged heatmap cell, UMAP magnifier) and saves
+  screenshots to `tests/screenshots/` (light and dark).
 * `tests/check_public.py` scans the repository for absolute paths, e-mail addresses, tokens and
   host names.
 * Playwright with Edge: `p.chromium.launch(channel="msedge", headless=True, args=["--no-proxy-server"])`
