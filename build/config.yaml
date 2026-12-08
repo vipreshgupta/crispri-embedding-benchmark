@@ -1,0 +1,43 @@
+# Settings of the data build (build/build_data.py). Local input locations are NOT here:
+# they go in build/paths.local.yaml (copy build/paths.example.yaml).
+
+lines:  # display order; folder = the cell line's folder under results_root
+  - {id: k562, label: K562, folder: replogle_nadig_k562}
+  - {id: rpe1, label: RPE1, folder: replogle_nadig_rpe1}
+  - {id: hepg2, label: HepG2, folder: replogle_nadig_hepg2}
+  - {id: jurkat, label: Jurkat, folder: replogle_nadig_jurkat}
+
+seeds: [0, 1, 2]           # outer split seeds of the benchmark
+
+# The nine embeddings used by the fusions, with the embedding table (file name without .parquet in
+# embeddings_dir) of the fixed variant the fusion runs used.
+fusion_views:
+  string_functional: gene__static__string_functional_9606_gene
+  depmap_1178: gene__static__crispr_gene_effect_1178
+  genept_scaled: gene__static__genept_scaled
+  pops: gene__static__pops
+  wikicrow: gene__static__wikicrow
+  omics: gene__static__omics
+  esm2_650M: gene__protein__esm2_650M__iso-canonical__pool-mean__layer-m1
+  gene2vec: gene__static__gene2vec
+  hyenadna: gene__dna__hyenadna_small_32k__region-full__pool-mean__layer-m1
+
+# site model id of each fusion view (keys of docs/config/models.yaml)
+fusion_view_models:
+  string_functional: string_functional
+  depmap_1178: depmap_1178
+  genept_scaled: genept_scaled
+  pops: pops
+  wikicrow: wikicrow
+  omics: omics
+  esm2_650M: esm2_650m
+  gene2vec: gene2vec
+  hyenadna: hyenadna
+
+preprocess: {norm: none, scale: zscore, pca: 50}   # as the fusion and alignment analyses
+pseudocount: 0.1                                    # log((pseudobulk + c) / (control + c))
+umap: {n_neighbors: 15}
+neighbours_k: 10
+response_groups_k: 20
+ceiling_seeds: [0, 1, 2]                            # random half-splits of Cell Eval 2's data ceiling
+ceiling_threads: 4

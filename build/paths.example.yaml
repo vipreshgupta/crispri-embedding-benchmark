@@ -1,0 +1,16 @@
+# Copy to build/paths.local.yaml (not committed) and point to your local copies of the results.
+# Environment variables SITE_RESULTS_ROOT, SITE_EMBEDDINGS_DIR and SITE_ALIGNMENT_DIR override these.
+
+# Output root of the benchmark runs: one folder per cell line (replogle_nadig_k562, ...) with
+# singlecell/, cell_benchmark/ and fusion_benchmark/ inside.
+results_root: /path/to/genetic_out
+
+# Gene embedding tables (one parquet per embedding); default: <results_root>/replogle_nadig/embeddings
+embeddings_dir: /path/to/genetic_out/replogle_nadig/embeddings
+
+# Folder with the alignment analysis tables alignment_response.csv and alignment_views.csv
+alignment_dir: /path/to/alignment_tables
+
+# Folder with the Enrichr gene-set library GO_Biological_Process_2025.txt (names the response groups).
+# Default: the embpy_repro profile's cache (<cache_root>/genesets), where embpy_repro downloads it.
+genesets_dir: /path/to/genesets
