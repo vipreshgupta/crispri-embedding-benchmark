@@ -112,6 +112,7 @@ export function createPlotly(ctx) {
 
   /** Free a plot (and its resize observer). main.js calls this for every plot of a block it removes. */
   function purge(el) {
+    if (el.__zoomLens) el.__zoomLens.destroy(); // magnifier of ctx.zoom.lens
     if (el.__atlasResize) {
       el.__atlasResize.disconnect();
       delete el.__atlasResize;

@@ -20,6 +20,7 @@ import { createFormat } from './core/format.js';
 import { createColours } from './core/colours.js';
 import { createMarkdown } from './core/md.js';
 import { createPlotly } from './core/plotly.js';
+import { createZoom } from './core/zoom.js';
 import { createShell } from './core/shell.js';
 import { createPages } from './core/page.js';
 import { createPalette } from './core/palette.js';
@@ -112,6 +113,7 @@ async function boot() {
   ctx.md = createMarkdown(ctx);
   ctx.details = createDetails(ctx);
   ctx.plotly = createPlotly(ctx);
+  ctx.zoom = createZoom(ctx);
   ctx.refresh = () => {}; // replaced below once the pages exist
   window.atlas = ctx;
 

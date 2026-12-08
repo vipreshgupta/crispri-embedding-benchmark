@@ -1365,6 +1365,74 @@ button.ui-legend-item:hover { background: var(--surface-2); color: var(--text); 
 .is-interactive { cursor: pointer; }
 .is-pinned { --pin-ring: 0 0 0 2px var(--accent); }
 
+/* Hover zoom (core/zoom.js): enlarged heatmap cell, row/column highlight, scatter magnifier ----- */
+.zoom-chip,
+.zoom-lens,
+.zoom-area {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+.zoom-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--text), 0 14px 30px -8px rgba(15, 17, 21, 0.5);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: transform 80ms ease-out, width 80ms ease-out, height 80ms ease-out;
+}
+.zoom-chip.is-in { animation: zoom-pop 150ms ease-out; }
+@keyframes zoom-pop { from { opacity: 0; scale: 0.72; } }
+.zoom-lens {
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--border-strong), 0 0 0 5px color-mix(in srgb, var(--surface) 85%, transparent), var(--shadow-3);
+  animation: zoom-fade 120ms ease-out;
+}
+.zoom-lens canvas { display: block; border-radius: 50%; }
+.zoom-lens-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  translate: -50% 0;
+  padding: 1px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 600 11px / 1.4 var(--font-mono);
+}
+.zoom-area {
+  border: 1.5px dashed color-mix(in srgb, var(--text) 55%, transparent);
+  border-radius: 50%;
+  animation: zoom-fade 120ms ease-out;
+}
+@keyframes zoom-fade { from { opacity: 0; } }
+@media (hover: hover) and (pointer: fine) {
+  .zt td[data-zc] { transition: opacity 0.14s ease; }
+  .zt.is-zooming td[data-zc]:not(.is-zcol) { opacity: 0.45; }
+  .zt.is-zooming tr.is-zrow > td[data-zc] { opacity: 1; }
+  .zt.is-zooming tr.is-zrow > th,
+  .zt.is-zooming th.is-zcol { background: color-mix(in srgb, var(--accent-soft) 75%, var(--surface)); }
+  .zt.is-zooming th.is-zcol,
+  .zt.is-zooming th.is-zcol > :is(span, button),
+  .zt.is-zooming tr.is-zrow .hm-rowhead-label,
+  .zt.is-zooming tr.is-zrow .bm-name-full { color: var(--accent-strong); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoom-chip { transition: none; }
+  .zoom-chip.is-in,
+  .zoom-lens,
+  .zoom-area { animation: none; }
+  .zt td[data-zc] { transition: none; }
+}
+
 /* 7. Tooltip, drawer, palette, menus --------------------------------------------------------- */
 .tooltip {
   position: fixed;
