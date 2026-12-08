@@ -347,6 +347,58 @@ def test_search(page, base: str, gene: str) -> PageResult:
     return res
 
 
+ZOOM_STATE_JS = """() => { const c = document.querySelector('.zoom-chip'), l = document.querySelector('.zoom-lens');
+  return {chip: c && !c.hidden ? c.textContent : null, lens: !!(l && !l.hidden),
+          zooming: !!document.querySelector('.zt.is-zooming'), row: !!document.querySelector('tr.is-zrow'),
+          col: document.querySelectorAll('td.is-zcol').length}; }"""
+
+
+def test_zoom(page, base: str) -> PageResult:
+    """Hover zoom (core/zoom.js): enlarged heatmap cell with row/column highlight, UMAP magnifier."""
+    res = PageResult("hover zoom", "light")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    for key, sel in (("alignment/overview", "td.hm-cell:not(.is-na)"), ("single/matrix", "td.bm-v:not(.is-na)")):
+        page.goto(f"{base}?n=zoom#/{key}", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_timeout(300)
+        cell = page.query_selector_all(sel)[5]
+        cell.scroll_into_view_if_needed()
+        b = cell.bounding_box()
+        park_mouse(page)
+        page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=3)
+        page.wait_for_timeout(250)
+        st = page.evaluate(ZOOM_STATE_JS)
+        res.check(st["chip"] == cell.inner_text().strip(), f"{key}: enlarged cell shows {st['chip']!r}, cell has {cell.inner_text().strip()!r}")
+        res.check(st["zooming"] and st["row"] and st["col"] > 1, f"{key}: row/column not highlighted ({st})")
+        park_mouse(page)
+        page.wait_for_timeout(200)
+        st = page.evaluate(ZOOM_STATE_JS)
+        res.check(st["chip"] is None and not st["zooming"], f"{key}: zoom stays after the pointer left ({st})")
+
+    page.goto(f"{base}?n=zoom#/genes/umap", wait_until="domcontentloaded")
+    wait_ready(page)
+    gd = page.wait_for_selector(".sx-plot.js-plotly-plot")
+    gd.scroll_into_view_if_needed()
+    page.wait_for_timeout(400)
+    box = gd.bounding_box()
+    centre = (box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7)
+    park_mouse(page)
+    page.mouse.move(*centre, steps=4)
+    page.wait_for_timeout(300)
+    res.check(page.evaluate(ZOOM_STATE_JS)["lens"], "UMAP: no magnifier on hover")
+    park_mouse(page)
+    page.wait_for_timeout(200)
+    res.check(not page.evaluate(ZOOM_STATE_JS)["lens"], "UMAP: magnifier stays after the pointer left")
+    off = page.query_selector(".sx-lens .ui-seg-btn")  # first button: Off
+    if res.check(off is not None, "UMAP: no magnifier control"):
+        off.click()
+        page.mouse.move(*centre, steps=4)
+        page.wait_for_timeout(300)
+        res.check(not page.evaluate(ZOOM_STATE_JS)["lens"], "UMAP: magnifier shows although it is off")
+        page.query_selector_all(".sx-lens .ui-seg-btn")[2].click()  # back to 3x (stored per browser)
+    return res
+
+
 # ------------------------------------------------------------------------------------------ main
 
 def main() -> int:
@@ -418,6 +470,15 @@ def main() -> int:
                     results.append(sr)
                     print(f"  {'ok  ' if not sr.failures else 'FAIL'} search palette finds {args.gene}"
                           + ("" if not sr.failures else "  <- " + "; ".join(sr.failures)), flush=True)
+                    try:
+                        zr = test_zoom(page, base)
+                    except Exception as exc:
+                        zr = PageResult("hover zoom", theme)
+                        zr.check(False, f"zoom test crashed: {type(exc).__name__}: {str(exc)[:200]}")
+                    zr.seconds = 0
+                    results.append(zr)
+                    print(f"  {'ok  ' if not zr.failures else 'FAIL'} hover zoom (heatmap, matrix, UMAP magnifier)"
+                          + ("" if not zr.failures else "  <- " + "; ".join(zr.failures)), flush=True)
                 context.close()
         finally:
             browser.close()
