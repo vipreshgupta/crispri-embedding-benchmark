@@ -16,7 +16,8 @@
  * cell runs from the pair's shuffled-gene null to 1 (identical geometry). Values below chance stay at the
  * surface colour and are set in italics.
  *
- * Hover any cell for its numbers, click for details: a response cell opens the `space` details of that
+ * Hover any cell for its numbers (the cell is shown enlarged and its row and column are highlighted, via
+ * ctx.zoom.table), click for details: a response cell opens the `space` details of that
  * line (the 4-line mean of a single embedding opens the model); row labels open the model (or the fused
  * space); a pair cell opens the two embeddings with their numbers.
  */
@@ -222,7 +223,7 @@ async function renderResponse(el, block, ctx) {
       name,
       ui.el('span', { class: 'hm-measure-scale' }, `chance ${chanceText(ctx, m, s.chances)} · range on page ${fmt(ctx, m, s.min)}–${fmt(ctx, m, s.max)}`)));
     columns.forEach((c, i) => {
-      const th = ui.el('th', { class: ['hm-col', i === 0 && 'is-first', c.id === 'all' && 'is-mean'], scope: 'col' });
+      const th = ui.el('th', { class: ['hm-col', i === 0 && 'is-first', c.id === 'all' && 'is-mean'], scope: 'col', dataset: { zc: `${m}|${c.id}` } });
       const label = ui.el('span', {}, c.short);
       if (c.id === 'all') {
         ui.bind(label, null, { title: 'Mean of the four lines', subtitle: registry.label(m), note: 'Plain mean of the line values; the frame marks this column.' });
@@ -259,7 +260,7 @@ async function renderResponse(el, block, ctx) {
       for (const m of measures) {
         columns.forEach((c, i) => {
           const v = value(row.id, m, c.id);
-          const td = ui.el('td', { class: ['hm-cell', i === 0 && 'is-first', c.id === 'all' && 'is-mean'] });
+          const td = ui.el('td', { class: ['hm-cell', i === 0 && 'is-first', c.id === 'all' && 'is-mean'], dataset: { zc: `${m}|${c.id}` } });
           if (!v || !isNum(v.value)) {
             td.classList.add('is-na', 'hatch');
             td.textContent = '';
@@ -299,6 +300,7 @@ async function renderResponse(el, block, ctx) {
   table.append(tbody);
   const wrap = ui.el('div', { class: 'bk-scroll hm-wrap' }, table);
   el.append(wrap);
+  ctx.zoom.table(table, { cells: 'td.hm-cell' }); // hover: enlarged cell, row and column highlighted
   el.append(ui.el('p', { class: 'bk-note' },
     `Rows: ${spaces.length} spaces (${spaces.filter((s) => s.kind !== 'fusion').length} single embeddings, ${spaces.filter((s) => s.kind === 'fusion').length} fused). `
     + 'Each measure has its own scale: the surface colour is chance, the strongest blue the best value of that measure in this table. '
@@ -361,7 +363,7 @@ async function renderPairs(el, block, ctx) {
       const model = modelOfSpace(ctx, id);
       const span = ui.el('span', {}, shortOf(id));
       if (model) ui.bind(span, { type: 'model', id: model.id });
-      head.append(ui.el('th', { class: 'hm-colhead-v', scope: 'col', dataset: { model: model?.id ?? null } }, span));
+      head.append(ui.el('th', { class: 'hm-colhead-v', scope: 'col', dataset: { model: model?.id ?? null, zc: id } }, span));
     });
     table.append(ui.el('thead', {}, head));
     const body = ui.el('tbody');
@@ -375,7 +377,7 @@ async function renderPairs(el, block, ctx) {
       if (rmodel) ui.bind(inner, { type: 'model', id: rmodel.id });
       const tr = ui.el('tr', { dataset: { model: rmodel?.id ?? null } }, ui.el('th', { class: 'hm-rowhead', scope: 'row' }, inner));
       ids.forEach((cid, j) => {
-        const td = ui.el('td', { class: 'hm-cell' });
+        const td = ui.el('td', { class: 'hm-cell', dataset: { zc: cid } });
         if (j > i) {
           td.classList.add('is-empty');
         } else if (j === i) {
@@ -436,6 +438,7 @@ async function renderPairs(el, block, ctx) {
       body.append(tr);
     });
     table.append(body);
+    ctx.zoom.table(table, { cells: 'td.hm-cell:not(.is-diag)' });
     holder.replaceChildren(ui.el('div', { class: 'bk-scroll hm-wrap' }, table),
       ui.el('p', { class: 'bk-note' }, 'Lower triangle: each pair once. Colour from the shuffled-gene null (surface) to 1 (strongest blue); italic values are at or below the null.'));
     markPinned(holder, ctx);

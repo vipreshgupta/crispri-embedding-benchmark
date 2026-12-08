@@ -401,7 +401,7 @@ function buildMatrix(ctx, scores, opt, bs, models) {
     lines.forEach((l, i) => {
       const btn = ui.el('button', { type: 'button', class: 'bm-colhead' }, l.label);
       ui.bind(btn, { type: 'line', line: l.id }, () => lineTip(ctx, scores, d, l));
-      head.append(ui.el('th', { scope: 'col' }, nav(btn, 1 + i)));
+      head.append(ui.el('th', { scope: 'col', dataset: { zc: l.id } }, nav(btn, 1 + i)));
     });
     opt.planned.forEach((p, i) => {
       if (!plannedHere) {
@@ -422,7 +422,7 @@ function buildMatrix(ctx, scores, opt, bs, models) {
         rows: [['Train Mean', meanSdOf(ctx, scores.overall(TRAIN_MEAN, metricId), metricId)]],
         note: `Mean over the cell lines, ± SD over the seeds (for each seed the mean over the lines, then mean ± SD). Longer bar = better (${d.lower ? 'lower' : 'higher'} values); the dashed line marks Train Mean.`,
       }));
-      head.append(ui.el('th', { scope: 'col', class: 'bm-th-sum' }, nav(btn, col)));
+      head.append(ui.el('th', { scope: 'col', class: 'bm-th-sum', dataset: { zc: 'mean' } }, nav(btn, col)));
       col += 1;
     }
     if (showGap) {
@@ -438,7 +438,7 @@ function buildMatrix(ctx, scores, opt, bs, models) {
         subtitle: m.label,
         note: `(model − Train Mean) / (Upper Bound − Train Mean): 0% = no better than Train Mean, 100% = as good as the data ceiling. Means over the lines where the model, Train Mean and the Upper Bound all have values.${d.gapSharedLines ? ` The Upper Bound is available for ${d.gapSharedLines.map((l) => r.lineLabel(l)).join(', ')} only so far, so every gap here uses ${d.gapSharedLines.length === 1 ? 'that line' : 'those lines'}.` : ''}`,
       }));
-      head.append(ui.el('th', { scope: 'col', class: 'bm-th-sum' }, nav(btn, col)));
+      head.append(ui.el('th', { scope: 'col', class: 'bm-th-sum', dataset: { zc: 'gap' } }, nav(btn, col)));
     }
     body.append(head);
 
@@ -482,6 +482,7 @@ function buildMatrix(ctx, scores, opt, bs, models) {
   });
 
   wireKeyboard(ctx, table, grid);
+  ctx.zoom.table(table, { cells: 'td.bm-v' }); // hover: enlarged value, row and column highlighted
   return { table, csv };
 }
 
@@ -529,7 +530,7 @@ function buildRow(ctx, scores, opt, d, model, isRef, env) {
 
   // line cells
   lines.forEach((l, i) => {
-    const td = ui.el('td', { class: 'bm-v' });
+    const td = ui.el('td', { class: 'bm-v', dataset: { zc: l.id } });
     const v = scores.value(model.id, l.id, metricId);
     fillCell(ctx, scores, d, td, model, isRef, l.id, v, colour);
     ui.bind(td, { type: 'cell', set: model.id, metric: metricId, line: l.id }, () => cellTip(ctx, scores, d, model, isRef, l.id));
@@ -550,14 +551,14 @@ function buildRow(ctx, scores, opt, d, model, isRef, env) {
   // summaries
   let col = 1 + lines.length + opt.planned.length;
   if (showMean) {
-    const td = ui.el('td', { class: 'bm-sum' });
+    const td = ui.el('td', { class: 'bm-sum', dataset: { zc: 'mean' } });
     td.append(meanBar(ctx, scores, d, model, colour, meanLabel));
     ui.bind(td, { type: 'cell', set: model.id, metric: metricId, line: 'all' }, () => cellTip(ctx, scores, d, model, isRef, 'all'));
     tr.append(nav(td, col));
     col += 1;
   }
   if (showGap) {
-    const td = ui.el('td', { class: 'bm-sum' });
+    const td = ui.el('td', { class: 'bm-sum', dataset: { zc: 'gap' } });
     const g = d.gap(model.id);
     td.append(gapBar(ctx, g, colour, d.gapSharedLines));
     ui.bind(td, { type: 'cell', set: model.id, metric: metricId, line: 'all' }, () => gapTip(ctx, d, model, g));
