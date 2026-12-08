@@ -10,7 +10,8 @@
  * Every knockdown of the line that has all nine fusion embeddings is a point on the UMAP of one space.
  * Controls: line, space, colour (response group / response strength / DepMap effect / shared neighbours /
  * a model's per-knockdown score / number of cells), "Compare with real response" (two linked panels),
- * gene search (zooms to the gene and selects it).
+ * gene search (zooms to the gene and selects it), magnifier (Off / 2× / 3× / 5×, remembered in this browser:
+ * a round lens above the pointer shows the area under it enlarged, with gene names; ctx.zoom.lens).
  * Hover a point: tooltip. Click: lines to its 10 nearest genes in the space, rings round its 10 nearest in
  * the real response, and the `gene` details panel (components/details-gene.js).
  * The view is mirrored in the URL (line, space, colour, gene, compare) so it can be shared.
@@ -86,6 +87,14 @@ const GROUP_COUNTS = [
 ];
 
 const MIN_GROUP_SIZE = 10;
+
+/** Magnifier factors (ctx.zoom.lens); the choice is kept in the browser as `pref.lens`. */
+const LENS_LEVELS = [
+  { value: 'off', label: 'Off' },
+  { value: '2', label: '2×' },
+  { value: '3', label: '3×' },
+  { value: '5', label: '5×' },
+];
 const LUT_STEPS = 64;
 
 // ---- small helpers ------------------------------------------------------------------------------
@@ -270,7 +279,20 @@ registerComponent('scatter-explorer', {
       },
     });
     const resetBtn = ctx.ui.button({ label: 'Reset view', icon: 'grid', small: true, kind: 'ghost', title: 'Zoom out to the whole map and show every group', onClick: () => resetView() });
-    const tools = el('div', { class: 'sx-tools' }, search, compareBox, el('span', { class: 'spacer' }), resetBtn);
+    let lensLevel = String(ctx.state.get('pref.lens') ?? '3');
+    if (!LENS_LEVELS.some((o) => o.value === lensLevel)) lensLevel = '3';
+    const lensCtl = el('span', { class: 'sx-lens' },
+      el('span', { class: 'sx-lens-label', 'aria-hidden': 'true' }, 'Magnifier'),
+      ctx.ui.segmented({
+        title: 'Magnifier: hover the map to see the area under the pointer enlarged, with gene names',
+        options: LENS_LEVELS,
+        value: lensLevel,
+        onChange: (v) => {
+          lensLevel = v;
+          ctx.state.set('pref.lens', v);
+        },
+      }));
+    const tools = el('div', { class: 'sx-tools' }, search, compareBox, lensCtl, el('span', { class: 'spacer' }), resetBtn);
     const msg = el('div', { class: 'sx-msg', 'aria-live': 'polite' });
 
     const legend = el('div', { class: 'sx-legend' });
@@ -803,6 +825,12 @@ registerComponent('scatter-explorer', {
     let currentColouring = null;
     function bindPanel(p, k) {
       currentColouring = null; // recomputed lazily for tooltips
+      // magnifier: idempotent, so it is (re)attached after a purge of the panel too
+      ctx.zoom.lens(p.plot, {
+        magnification: () => (lensLevel === 'off' ? 0 : Number(lensLevel)),
+        label: (i) => (sp ? sp.genes[i] : null),
+        selected: () => (st.gene && prep?.index.has(st.gene) ? prep.index.get(st.gene) : null),
+      });
       if (p.bound) return;
       p.bound = true;
       p.plot.addEventListener('mousemove', (e) => {

@@ -12,6 +12,10 @@
 .sx-sub { display: contents; }
 .sx-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .sx-tools .ui-search { flex: 1 1 220px; max-width: 320px; }
+.sx-lens { display: inline-flex; align-items: center; gap: 8px; }
+.sx-lens-label { color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; }
+/* the magnifier needs a pointer that can hover */
+@media (hover: none), (pointer: coarse) { .sx-lens { display: none; } }
 .sx-tools .ui-search-input { width: 100%; }
 .sx-tools .spacer { flex: 1; }
 .sx-msg:empty { display: none; }
