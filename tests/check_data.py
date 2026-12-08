@@ -1,0 +1,617 @@
+"""Recompute a random sample of the numbers on the site straight from the result files and compare.
+
+Independent of the build: this file uses its own pandas/numpy code (it imports nothing from ``build/``
+except the location of the result files, read from ``build/paths.local.yaml`` or the ``SITE_*``
+environment variables as DEVELOPER.md describes). Checked, for a random sample (``--seed``):
+
+* scores.json: Cell Eval 2 per-knockdown means, ``pooled_r2``, ``normalised_error`` and their ``n``, for
+  single embeddings, baselines (incl. the random-embedding average), Best single, fusion and control
+  runs, and the Upper Bound (``build/cache/ceiling``); Train Mean's composite scores are 0;
+* knockdowns/<line>.json: per-knockdown values (mean over seeds), cells, test folds, fallback seeds;
+* settings.json: kNN share and parameter counts of single embeddings, fusion head parameters;
+* attention.json: mean learned weight per embedding;
+* alignment.json: values against the alignment CSVs, chance of mutual kNN;
+* dataset.json: knockdowns, cells, control cells, panel genes, cells per knockdown, overlap;
+* the 4-line aggregation of the site (DEVELOPER.md, "Client-side aggregation"), re-implemented here and,
+  with ``--browser``, compared with what ``window.atlas`` computes in a real browser.
+
+A stored number passes when it equals the recomputed one rounded to the digits the file keeps (6
+significant digits; 5 in knockdowns/<line>.json), with a relative slack of 1e-6.
+
+Run (embpy environment, needs pandas, numpy, pyarrow, pyyaml):
+    python tests/check_data.py [--n 80] [--seed 0] [--browser [PYTHON_WITH_PLAYWRIGHT]]
+Exit code 0 when every sampled number matches, 1 otherwise.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+DOCS = REPO / "docs"
+DATA = DOCS / "data"
+
+
+# ------------------------------------------------------------------------------------------ helpers
+
+def load(rel: str):
+    return json.loads((DATA / rel).read_text(encoding="utf-8"))
+
+
+def same(stored, mine, digits: int = 6) -> bool:
+    """``stored`` equals ``mine`` rounded to ``digits`` significant digits (relative slack 1e-6)."""
+    if stored is None or mine is None:
+        return stored is None and (mine is None or (isinstance(mine, float) and not math.isfinite(mine)))
+    if isinstance(stored, (int, float)) and isinstance(mine, (int, float)):
+        mine = float(mine)
+        if not math.isfinite(mine):
+            return False
+        if mine == 0:
+            return abs(stored) < 1e-12
+        unit = 10 ** (math.floor(math.log10(abs(mine))) - digits + 1)
+        return abs(stored - mine) <= 0.5 * unit + 1e-6 * abs(mine)
+    return stored == mine
+
+
+class Report:
+    def __init__(self):
+        self.rows: list[tuple[str, str, object, object, bool]] = []
+
+    def add(self, kind: str, what: str, stored, mine, ok: bool | None = None, digits: int = 6):
+        if ok is None:
+            ok = same(stored, mine, digits)
+        self.rows.append((kind, what, stored, mine, bool(ok)))
+
+    def print(self) -> int:
+        bad = [r for r in self.rows if not r[4]]
+        by_kind = defaultdict(lambda: [0, 0])
+        for k, *_rest, ok in self.rows:
+            by_kind[k][0] += 1
+            by_kind[k][1] += (not ok)
+        print()
+        print(f"{'check':36s} {'numbers':>7s} {'mismatch':>8s}")
+        print("-" * 54)
+        for k, (n, b) in by_kind.items():
+            print(f"{k:36s} {n:7d} {b:8d}")
+        print("-" * 54)
+        print(f"{'total':36s} {len(self.rows):7d} {len(bad):8d}")
+        for k, what, s, m, _ in bad:
+            print(f"MISMATCH {k}: {what}: site {s!r} vs recomputed {m!r}")
+        return 1 if bad else 0
+
+
+def fmt(v):
+    return f"{v:.6g}" if isinstance(v, float) else str(v)
+
+
+# ------------------------------------------------------------------------------------------ inputs
+
+def local_paths() -> dict[str, Path]:
+    import yaml
+
+    cfg = {}
+    f = REPO / "build" / "paths.local.yaml"
+    if f.is_file():
+        cfg = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+    env = {"results_root": "SITE_RESULTS_ROOT", "alignment_dir": "SITE_ALIGNMENT_DIR"}
+    out = {}
+    for k, e in env.items():
+        v = os.environ.get(e) or cfg.get(k)
+        if v:
+            out[k] = Path(os.path.expandvars(str(v))).expanduser()
+    if "results_root" not in out:
+        sys.exit("check_data.py: set results_root in build/paths.local.yaml or SITE_RESULTS_ROOT")
+    return out
+
+
+class Raw:
+    """Lazy, cached reads of the raw per-knockdown tables."""
+
+    def __init__(self, root: Path, folders: dict[str, str]):
+        self.root, self.folders = root, folders
+        self._cache: dict = {}
+
+    def stats(self, line: str) -> Path:
+        return self.root / self.folders[line] / "cell_benchmark" / "stats"
+
+    def table(self, line: str, results: dict, columns: list[str]):
+        """Per-knockdown rows (one DataFrame per draw) of a models.yaml ``results`` entry."""
+        import pandas as pd
+
+        cols = ["seed", "fold", "perturbation", *columns]
+        key = (line, json.dumps(results, sort_keys=True), tuple(cols))
+        if key in self._cache:
+            return self._cache[key]
+        st = self.stats(line)
+        if "single_key" in results or "random_keys" in results:
+            keys = [results["single_key"]] if "single_key" in results else list(results["random_keys"])
+            df = pd.read_parquet(st / "selected.parquet", columns=["embedding_key", *cols],
+                                 filters=[("embedding_key", "in", keys)])
+            out = [df[df["embedding_key"] == k].drop(columns="embedding_key") for k in keys]
+        elif "baseline_key" in results:
+            df = pd.read_parquet(st / "baselines.parquet", columns=["model", *cols],
+                                 filters=[("model", "==", results["baseline_key"])])
+            out = [df.drop(columns="model")]
+        elif "fusion_run" in results:
+            run = self.root / self.folders[line] / "fusion_benchmark" / results["fusion_run"] / "selected"
+            parts = []
+            for p in sorted(run.glob("s*/metrics.parquet")):
+                import pyarrow.parquet as pq
+
+                names = pq.ParquetFile(p).schema_arrow.names
+                parts.append(pd.read_parquet(p, columns=[c for c in cols if c in names]))
+            out = [pd.concat(parts, ignore_index=True)] if parts else []
+        else:
+            out = []
+        for d in out:
+            d["seed"] = d["seed"].astype(int)
+            d["perturbation"] = d["perturbation"].astype(str)
+            d["fold"] = d["fold"].astype(str)
+        self._cache[key] = out
+        return out
+
+
+# ------------------------------------------------------------------------------------------ scores
+
+def my_seed_value(df, tm, seed: int, metric: str):
+    """(value, n) of one draw, one split seed, one metric - own implementation of DEVELOPER.md's rules."""
+    import numpy as np
+
+    g = df[df["seed"] == seed]
+    if metric == "pooled_r2":
+        t = tm[tm["seed"] == seed]
+        if not len(g) or not np.isfinite(g["delta_mse"].to_numpy(float)).any():
+            return None
+        r2s, n = [], 0
+        for fold in sorted(t["fold"].unique()):
+            tf = t[t["fold"] == fold][["perturbation", "delta_mse"]]
+            mf = g[g["fold"] == fold][["perturbation", "delta_mse"]].rename(columns={"delta_mse": "m"})
+            j = tf.merge(mf, on="perturbation", how="left")
+            m = j["m"].to_numpy(float)
+            tv = j["delta_mse"].to_numpy(float)
+            m = np.where(np.isnan(m), tv, m)            # missing prediction = Train Mean
+            r2s.append(1.0 - np.nansum(m) / np.nansum(tv))
+            n += int(np.isfinite(tv).sum())
+        return float(np.mean(r2s)), n
+    if metric == "normalised_error":
+        if "expr_mse_unbiased_capped" not in g:
+            return None
+        a = g["expr_mse_unbiased_capped"].to_numpy(float)
+        b = g["expr_distance_unbiased"].to_numpy(float)
+        ok = np.isfinite(a) & np.isfinite(b)
+        if not ok.any():
+            return None
+        return float(a[ok].sum() / b[ok].sum()), int(ok.sum())
+    if metric not in g:
+        return None
+    v = g[metric].to_numpy(float)
+    v = v[np.isfinite(v)]
+    return (float(v.mean()), int(len(v))) if len(v) else None
+
+
+def check_scores(rep: Report, rng: random.Random, raw: Raw, models: dict, n_target: int):
+    import numpy as np
+    import pandas as pd
+
+    sc = load("scores.json")
+    S, L, M = sc["sets"], sc["lines"], sc["metrics"]
+    by_id = {m["id"]: m for m in models["models"]}
+
+    def cat(set_id):
+        m = by_id[set_id]
+        r = m.get("results") or {}
+        if r.get("ceiling"):
+            return "upper_bound"
+        if "random_keys" in r:
+            return "random"
+        if set_id == "best_single":
+            return "best_single"
+        return m["kind"]
+
+    def mclass(metric):
+        return metric if metric in ("pooled_r2", "normalised_error", "vcc_score", "ce2_score") else "column"
+
+    strata = defaultdict(list)
+    for row in sc["rows"]:
+        s, l, seed, m, v, n = row
+        if mclass(M[m]) in ("vcc_score", "ce2_score"):
+            continue
+        strata[(cat(S[s]), mclass(M[m]))].append(row)
+    keys = sorted(strata)
+    per = max(2, n_target // max(1, len(keys)))
+    sample = []
+    for k in keys:
+        rows = strata[k]
+        sample += rng.sample(rows, min(per, len(rows)))
+    needed = ["delta_mse", "expr_mse_unbiased_capped", "expr_distance_unbiased"]
+    for s, l, seed, m, v, n in sample:
+        set_id, line, metric = S[s], L[l], M[m]
+        what = f"{set_id} {line} s{seed} {metric}"
+        res = by_id[set_id]["results"]
+        if res.get("ceiling"):
+            agg = pd.read_csv(REPO / "build" / "cache" / "ceiling" / f"{line}_s{seed}_agg.csv")
+            mine = float(agg.loc[agg["metric"] == metric, "ceiling"].iloc[0])
+            r = pd.read_parquet(REPO / "build" / "cache" / "ceiling" / f"{line}_s{seed}_results.parquet")
+            r = r[(r["metric"] == metric) & np.isfinite(r["value"].astype(float))]
+            rep.add("scores: upper_bound", what, v, mine)
+            rep.add("scores: n", what + " n", n, int(r["perturbation"].nunique()), ok=n == int(r["perturbation"].nunique()))
+            continue
+        cols = [metric] if mclass(metric) == "column" else []
+        draws = raw.table(line, res, [*dict.fromkeys(cols + needed)])
+        tm = raw.table(line, {"baseline_key": "train_mean"}, ["delta_mse"])[0]
+        vals = [my_seed_value(d, tm, seed, metric) for d in draws]
+        vals = [x for x in vals if x is not None]
+        if not vals:
+            rep.add(f"scores: {cat(set_id)}", what, v, None, ok=False)
+            continue
+        mine = float(np.mean([x[0] for x in vals]))
+        my_n = int(round(np.mean([x[1] for x in vals])))
+        kind = f"scores: {cat(set_id)}" + ("" if mclass(metric) == "column" else f" {metric}")
+        rep.add(kind, what, v, mine)
+        rep.add("scores: n", what + " n", n, my_n, ok=n == my_n)
+    # Train Mean is the reference of both composite scores: it must score 0 everywhere
+    tm_i = S.index("train_mean")
+    comp = [r for r in sc["rows"] if r[0] == tm_i and M[r[3]] in ("vcc_score", "ce2_score")]
+    for s, l, seed, m, v, n in rng.sample(comp, min(4, len(comp))):
+        rep.add("scores: composite (TM = 0)", f"train_mean {L[l]} s{seed} {M[m]}", v, 0.0, ok=abs(v) < 1e-9)
+    return sc
+
+
+# ------------------------------------------------------------------------------------------ knockdowns
+
+def check_knockdowns(rep: Report, rng: random.Random, raw: Raw, models: dict, lines: list[str], n_target: int):
+    import numpy as np
+
+    by_id = {m["id"]: m for m in models["models"]}
+    for i in range(n_target):
+        line = lines[i % len(lines)]
+        kd = load(f"knockdowns/{line}.json")
+        set_id = rng.choice(kd["sets"])
+        metric = rng.choice(kd["metrics"])
+        gi = rng.randrange(len(kd["genes"]))
+        gene = kd["genes"][gi]
+        stored = kd["values"][set_id][metric][gi]
+        draws = raw.table(line, by_id[set_id]["results"], [metric])
+        per_seed = defaultdict(list)
+        for d in draws:
+            g = d[d["perturbation"] == gene]
+            for seed, x in zip(g["seed"], g[metric].astype(float)):
+                if np.isfinite(x):
+                    per_seed[int(seed)].append(float(x))
+        mine = float(np.mean([np.mean(v) for v in per_seed.values()])) if per_seed else None
+        rep.add("knockdowns: value", f"{line} {set_id} {metric} {gene}", stored, mine, digits=5)
+    # cells, folds and fallback seeds of a few genes per line
+    for line in lines:
+        kd = load(f"knockdowns/{line}.json")
+        z = np.load(raw.root / raw.folders[line] / "singlecell" / "means.npz", allow_pickle=True)
+        ncells = dict(zip(map(str, z["mean_ids"]), map(int, z["n_cells"])))
+        tm = raw.table(line, {"baseline_key": "train_mean"}, ["delta_mse"])[0]
+        rep.add("knockdowns: genes", f"{line} genes = Train Mean perturbations", len(kd["genes"]),
+                tm["perturbation"].nunique(), ok=sorted(kd["genes"]) == sorted(tm["perturbation"].unique()))
+        for gi in rng.sample(range(len(kd["genes"])), 2):
+            g = kd["genes"][gi]
+            rep.add("knockdowns: cells", f"{line} {g} cells", kd["cells"][gi], ncells.get(g), ok=kd["cells"][gi] == ncells.get(g))
+            t = tm[tm["perturbation"] == g].sort_values("seed")
+            folds = list(t["fold"])
+            rep.add("knockdowns: folds", f"{line} {g} folds", kd["folds"].get(g), folds, ok=kd["folds"].get(g) == folds)
+        # fallback seeds of one single embedding
+        fb_sets = [s for s in kd.get("fallback", {}) if (by_id[s].get("results") or {}).get("single_key")]
+        if fb_sets:
+            s = rng.choice(fb_sets)
+            d = raw.table(line, by_id[s]["results"], ["fallback"])[0]
+            mine = defaultdict(list)
+            for gene, seed, f in zip(d["perturbation"], d["seed"], d["fallback"]):
+                if bool(f):
+                    mine[gene].append(int(seed))
+            mine = {k: sorted(v) for k, v in mine.items()}
+            stored = {k: sorted(v) for k, v in kd["fallback"][s].items()}
+            rep.add("knockdowns: fallback", f"{line} {s} fallback seeds ({len(stored)} genes)", len(stored), len(mine), ok=stored == mine)
+
+
+# ------------------------------------------------------------------------------------------ settings, attention
+
+def check_settings(rep: Report, rng: random.Random, raw: Raw, models: dict, lines: list[str]):
+    import pandas as pd
+
+    st = load("settings.json")
+    by_id = {m["id"]: m for m in models["models"]}
+    singles = [s for s in st["single"] if (by_id.get(s, {}).get("results") or {}).get("single_key")]
+    for s in rng.sample(singles, min(6, len(singles))):
+        line = rng.choice([l for l in lines if l in st["single"][s]])
+        stats = raw.stats(line)
+        ie = pd.read_parquet(stats / "inner_energy.parquet")
+        key = by_id[s]["results"]["single_key"]
+        if key == "best_single":
+            ch = pd.read_csv(stats / "best_single.csv")[["fold", "embedding_key"]]
+        elif key.startswith("nested__"):
+            ch = pd.read_csv(stats / "nested_model_choice.csv")
+            ch = ch[ch["model_id"] == key[len("nested__"):]][["fold", "embedding_key"]]
+        else:
+            ch = pd.DataFrame({"fold": sorted(ie[ie["embedding_key"] == key]["fold"].unique()), "embedding_key": key})
+        j = ch.merge(ie, on=["fold", "embedding_key"], how="left")
+        heads = list(j["model"])
+        share = heads.count("knn") / len(heads)
+        summ = st["single"][s][line]["summary"]
+        rep.add("settings: kNN share", f"{s} {line} kNN share ({len(heads)} folds)", summ["head"].get("knn", 0.0), share)
+        params = defaultdict(lambda: defaultdict(int))
+        for h, p in zip(j["model"], j["param"]):
+            params[h][str(int(float(p))) if float(p).is_integer() else str(p)] += 1
+        stored = {h: dict(v) for h, v in (summ.get("params") or {}).items()}
+        mine = {h: dict(v) for h, v in params.items()}
+        rep.add("settings: parameters", f"{s} {line} parameter counts", stored, mine, ok=_norm_counts(stored) == _norm_counts(mine))
+    fus = list(st["fusion"])
+    for s in rng.sample(fus, min(4, len(fus))):
+        line = rng.choice(list(st["fusion"][s]))
+        run = raw.root / raw.folders[line] / "fusion_benchmark" / by_id[s]["results"]["fusion_run"] / "selected"
+        counts = defaultdict(int)
+        for p in sorted(run.glob("s*/choices.jsonl")):
+            for ln in p.read_text(encoding="utf-8").splitlines():
+                if ln.strip():
+                    rec = json.loads(ln)
+                    hp = rec.get("head_param")
+                    if hp is not None:
+                        counts[_pstr(hp)] += 1
+        stored = st["fusion"][s][line]["summary"].get("head_param") or {}
+        rep.add("settings: fusion head", f"{s} {line} head parameter counts", stored, dict(counts),
+                ok=_norm_counts(stored) == _norm_counts(counts))
+
+
+def _pstr(v) -> str:
+    try:
+        f = float(v)
+        return str(int(f)) if f.is_integer() else repr(f)
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _norm_counts(d) -> dict:
+    def norm(x):
+        if isinstance(x, dict):
+            return {_pstr(k): norm(v) for k, v in x.items()}
+        return x
+    return norm(dict(d))
+
+
+def check_attention(rep: Report, rng: random.Random, raw: Raw, models: dict, cfg: dict):
+    att = load("attention.json")
+    by_id = {m["id"]: m for m in models["models"]}
+    vmap = cfg["fusion_view_models"]
+    for s in list(att["weights"])[:3]:
+        line = rng.choice(list(att["weights"][s]))
+        run = raw.root / raw.folders[line] / "fusion_benchmark" / by_id[s]["results"]["fusion_run"] / "selected"
+        acc = defaultdict(list)
+        for p in sorted(run.glob("s*/choices.jsonl")):
+            for ln in p.read_text(encoding="utf-8").splitlines():
+                if ln.strip():
+                    w = json.loads(ln).get("view_weights") or {}
+                    for k, v in w.items():
+                        acc[vmap.get(k, k)].append(float(v))
+        view = rng.choice(sorted(acc))
+        mine = sum(acc[view]) / len(acc[view])
+        rep.add("attention: mean weight", f"{s} {line} {view} ({len(acc[view])} folds)", att["weights"][s][line]["mean"].get(view), mine)
+
+
+# ------------------------------------------------------------------------------------------ alignment
+
+def check_alignment(rep: Report, rng: random.Random, adir: Path, cfg: dict, n_target: int):
+    import pandas as pd
+
+    al = load("alignment.json")
+    resp = pd.read_csv(adir / "alignment_response.csv")
+    views = pd.read_csv(adir / "alignment_views.csv")
+    fused = {"fused: concatenation": "fused_concat", "fused: CCA (GCCA)": "fused_cca", "fused: Procrustes": "fused_procrustes"}
+    vmap = {**cfg["fusion_view_models"], **fused}
+    site = {(r["line"], r["space"], r["metric"]): r for r in al["response"]}
+    rows = resp.to_dict("records")
+    for r in rng.sample(rows, min(n_target, len(rows))):
+        key = (r["line"], vmap.get(r["space"], r["space"]), r["metric"])
+        s = site.get(key)
+        rep.add("alignment: response", " ".join(key), s and s["value"], float(r["value"]))
+    pairs = {(p["metric"], frozenset((p["a"], p["b"]))): p for p in al["pairs"]}
+    prow = views.to_dict("records")
+    for r in rng.sample(prow, min(max(4, n_target // 2), len(prow))):
+        key = (r["metric"], frozenset((vmap.get(r["a"], r["a"]), vmap.get(r["b"], r["b"]))))
+        p = pairs.get(key)
+        rep.add("alignment: pairs", f"{r['metric']} {r['a']} vs {r['b']}", p and p["value"], float(r["value"]))
+        rep.add("alignment: pair null", f"{r['metric']} {r['a']} vs {r['b']} null", p and p["null"], float(r["null"]))
+    for line, n in al["n_genes"].items():
+        rep.add("alignment: chance", f"{line} mutual kNN chance = 10/(n-1)", al["chance"][line]["mutual_knn"], 10 / (n - 1))
+
+
+# ------------------------------------------------------------------------------------------ dataset
+
+def check_dataset(rep: Report, raw: Raw, lines: list[str]):
+    import numpy as np
+
+    ds = load("dataset.json")
+    sets = {}
+    for line in lines:
+        d = ds["lines"][line]
+        z = np.load(raw.root / raw.folders[line] / "singlecell" / "means.npz", allow_pickle=True)
+        ids = list(map(str, z["mean_ids"]))
+        nc = dict(zip(ids, map(int, z["n_cells"])))
+        tm = raw.table(line, {"baseline_key": "train_mean"}, ["delta_mse"])[0]
+        kds = sorted(tm["perturbation"].unique())
+        sets[line] = set(kds)
+        control = str(z["control_id"])
+        cells = [nc[g] for g in kds]
+        rep.add("dataset", f"{line} n_knockdowns", d["n_knockdowns"], len(kds), ok=d["n_knockdowns"] == len(kds))
+        rep.add("dataset", f"{line} n_control_cells", d["n_control_cells"], nc.get(control), ok=d["n_control_cells"] == nc.get(control))
+        rep.add("dataset", f"{line} n_cells", d["n_cells"], sum(cells) + nc[control], ok=d["n_cells"] == sum(cells) + nc[control])
+        rep.add("dataset", f"{line} n_panel_genes", d["n_panel_genes"], len(z["genes"]), ok=d["n_panel_genes"] == len(z["genes"]))
+        cpk = {"min": min(cells), "median": float(np.median(cells)), "max": max(cells)}
+        rep.add("dataset", f"{line} cells_per_knockdown", d["cells_per_knockdown"], cpk,
+                ok=all(same(d["cells_per_knockdown"][k], cpk[k]) for k in cpk))
+        sp = DATA / "spaces" / f"{line}.json"
+        if sp.is_file():
+            n_al = len(json.loads(sp.read_text(encoding="utf-8"))["genes"])
+            rep.add("dataset", f"{line} n_alignment_genes", d["n_alignment_genes"], n_al, ok=d["n_alignment_genes"] == n_al)
+    counts = defaultdict(int)
+    for g in set().union(*sets.values()):
+        counts[str(sum(g in s for s in sets.values()))] += 1
+    stored = ds["overlap"]["knockdowns_in_n_lines"]
+    rep.add("dataset", "overlap knockdowns_in_n_lines", stored, dict(counts), ok=stored == dict(counts))
+    idx = load("index.json")["genes"]
+    mine = {g: sorted(l for l in lines if g in sets[l]) for g in set().union(*sets.values())}
+    rep.add("dataset", "index.json genes -> lines", len(idx), len(mine),
+            ok={g: sorted(v) for g, v in idx.items()} == mine)
+
+
+# ------------------------------------------------------------------------------------------ aggregation
+
+def aggregate(sc: dict, set_id: str, metric: str, line: str):
+    """DEVELOPER.md: per line mean ± SD over seeds; 'all' = per seed the mean over the set's lines (seeds
+    present in every one of them), then mean ± SD over those seeds. SD = sample SD, null with one seed."""
+    S, L, M = sc["sets"], sc["lines"], sc["metrics"]
+    s_i, m_i = S.index(set_id), M.index(metric)
+    by_line = defaultdict(dict)
+    for s, l, seed, m, v, n in sc["rows"]:
+        if s == s_i and m == m_i and v is not None:
+            by_line[L[l]][seed] = v
+    if line != "all":
+        vals = [by_line[line][k] for k in sorted(by_line.get(line, {}))]
+    else:
+        if not by_line:
+            return None
+        common = set.intersection(*(set(d) for d in by_line.values()))
+        vals = [sum(by_line[l][k] for l in by_line) / len(by_line) for k in sorted(common)]
+    if not vals:
+        return None
+    mu = sum(vals) / len(vals)
+    sd = math.sqrt(sum((x - mu) ** 2 for x in vals) / (len(vals) - 1)) if len(vals) > 1 else None
+    return {"mean": mu, "sd": sd, "nSeeds": len(vals)}
+
+
+def aggregation_cells(sc: dict, rng: random.Random, n: int = 12):
+    cells = []
+    sets = list(sc["sets"])
+    for _ in range(n * 3):
+        s = rng.choice(sets)
+        m = rng.choice(sc["metrics"])
+        line = rng.choice(["all", "all", *sc["lines"]])
+        exp = aggregate(sc, s, m, line)
+        if exp is not None:
+            cells.append({"set": s, "metric": m, "line": line, "expected": exp})
+        if len(cells) >= n:
+            break
+    # always include the headline cells
+    for s, m in (("best_single", "pds_cosine"), ("upper_bound", "pds_cosine"), ("fusion_attention_rank_knn", "pds_cosine")):
+        if s in sets:
+            exp = aggregate(sc, s, m, "all")
+            if exp:
+                cells.append({"set": s, "metric": m, "line": "all", "expected": exp})
+    return cells
+
+
+BROWSER_SNIPPET = r'''
+import json, socket, subprocess, sys, time, contextlib
+from playwright.sync_api import sync_playwright
+docs, cells = sys.argv[1], json.loads(open(sys.argv[2], encoding="utf-8").read())
+with contextlib.closing(socket.socket()) as s:
+    s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "-d", docs],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    time.sleep(1.0)
+    with sync_playwright() as p:
+        try:
+            b = p.chromium.launch(channel="msedge", headless=True, args=["--no-proxy-server"])
+        except Exception:
+            b = p.chromium.launch(headless=True, args=["--no-proxy-server"])
+        pg = b.new_page()
+        pg.route("**/*", lambda r, q: r.continue_() if r.request.url.startswith(f"http://127.0.0.1:{port}") else r.fulfill(status=200, body=""))
+        pg.goto(f"http://127.0.0.1:{port}/#/reference/glossary", wait_until="domcontentloaded")
+        pg.wait_for_function("() => window.atlas && document.querySelector('.page') && !document.querySelector('.block.is-busy')", timeout=60000)
+        out = pg.evaluate("""async (cells) => { const sc = await window.atlas.data.scores();
+          return cells.map(c => { const v = sc.value(c.set, c.line, c.metric); return v ? {mean: v.mean, sd: v.sd, nSeeds: v.nSeeds} : null; }); }""", cells)
+        b.close()
+    print(json.dumps(out))
+finally:
+    srv.terminate()
+'''
+
+
+def check_aggregation(rep: Report, sc: dict, rng: random.Random, browser: str | None):
+    cells = aggregation_cells(sc, rng)
+    if not browser:
+        print("  (aggregation in the browser not checked: run with --browser [python with playwright])")
+        return
+    tmp = Path(os.environ.get("TEMP", "/tmp")) / "check_data_cells.json"
+    tmp.write_text(json.dumps([{k: c[k] for k in ("set", "metric", "line")} for c in cells]), encoding="utf-8")
+    script = Path(os.environ.get("TEMP", "/tmp")) / "check_data_browser.py"
+    script.write_text(BROWSER_SNIPPET, encoding="utf-8")
+    try:
+        out = subprocess.run([browser, str(script), str(DOCS), str(tmp)], capture_output=True, text=True, timeout=300)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+    except Exception as exc:  # noqa: BLE001
+        rep.add("aggregation: browser", f"browser run failed: {exc}", None, None, ok=False)
+        return
+    finally:
+        with_suppress(lambda: tmp.unlink())
+        with_suppress(lambda: script.unlink())
+    for c, g in zip(cells, got):
+        e = c["expected"]
+        what = f"{c['set']} {c['metric']} {c['line']}"
+        if g is None:
+            rep.add("aggregation: browser", what, None, e["mean"], ok=False)
+            continue
+        rep.add("aggregation: browser", what + " mean", g["mean"], e["mean"], ok=abs(g["mean"] - e["mean"]) <= 1e-9 * max(1, abs(e["mean"])))
+        ok_sd = (g["sd"] is None and e["sd"] is None) or (g["sd"] is not None and e["sd"] is not None and abs(g["sd"] - e["sd"]) <= 1e-9)
+        rep.add("aggregation: browser", what + " sd", g["sd"], e["sd"], ok=ok_sd)
+        rep.add("aggregation: browser", what + " seeds", g["nSeeds"], e["nSeeds"], ok=g["nSeeds"] == e["nSeeds"])
+
+
+def with_suppress(fn):
+    try:
+        fn()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# ------------------------------------------------------------------------------------------ main
+
+def main() -> int:
+    import yaml
+
+    ap = argparse.ArgumentParser(description="Recompute a sample of the site's numbers from the result files.")
+    ap.add_argument("--n", type=int, default=80, help="sampled scores.json rows (other checks scale with it)")
+    ap.add_argument("--seed", type=int, default=0, help="random sample seed")
+    ap.add_argument("--browser", nargs="?", const=sys.executable, default=None,
+                    help="also compare the 4-line aggregation with window.atlas (python that has playwright)")
+    args = ap.parse_args()
+    rng = random.Random(args.seed)
+    paths = local_paths()
+    cfg = yaml.safe_load((REPO / "build" / "config.yaml").read_text(encoding="utf-8"))
+    models = yaml.safe_load((DOCS / "config" / "models.yaml").read_text(encoding="utf-8"))
+    folders = {l["id"]: l["folder"] for l in cfg["lines"]}
+    lines = list(folders)
+    raw = Raw(paths["results_root"], folders)
+    rep = Report()
+    print("check_data: scores ...", flush=True)
+    sc = check_scores(rep, rng, raw, models, args.n)
+    print("check_data: knockdowns ...", flush=True)
+    check_knockdowns(rep, rng, raw, models, lines, max(12, args.n // 3))
+    print("check_data: settings, attention ...", flush=True)
+    check_settings(rep, rng, raw, models, lines)
+    check_attention(rep, rng, raw, models, cfg)
+    if "alignment_dir" in paths and (paths["alignment_dir"] / "alignment_response.csv").is_file():
+        print("check_data: alignment ...", flush=True)
+        check_alignment(rep, rng, paths["alignment_dir"], cfg, max(8, args.n // 5))
+    else:
+        print("check_data: alignment CSVs not found (alignment_dir) - skipped")
+    print("check_data: dataset ...", flush=True)
+    check_dataset(rep, raw, lines)
+    print("check_data: aggregation ...", flush=True)
+    check_aggregation(rep, sc, rng, args.browser)
+    return rep.print()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
