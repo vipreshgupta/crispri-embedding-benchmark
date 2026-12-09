@@ -300,7 +300,10 @@ export function createPages(ctx, { shell, failedModules = new Map() }) {
 
   function scrollToAnchor(anchor, smooth) {
     const target = anchor && document.getElementById(anchor);
-    if (target) target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    if (!target) return;
+    // a heading inside closed "exact details" (<details>): open them first, or there is nothing to see
+    for (let d = target.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
   }
 
   async function render(route, previous) {
