@@ -64,8 +64,9 @@ findings:
   - id: head-matters-most
     title: The head matters more than the fusion
     text: >-
-      Copying the real cells of the most similar training knockdowns (kNN) was chosen in 841 of 864 fold
-      choices of the single embeddings. With the same attention network, the kNN head reaches
+      Copying the real cells of the most similar training knockdowns (kNN) was chosen in 661 of the 684
+      fold choices of the single embeddings (all 23 others are DepMap). With the same attention network,
+      the kNN head reaches
       {{v:fusion_attention_knn:delta_pearson:all}} on [[metric:delta_pearson]]; the linear head trained on
       single cells only {{v:fusion_attention_linear:delta_pearson:all}}, below Train Mean
       ({{v:train_mean:delta_pearson:all}}). Trained on pseudobulks, the same network recovers

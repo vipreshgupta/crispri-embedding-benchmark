@@ -32,7 +32,8 @@ Done so far for S2:
 ## Planned
 
 - **S1 - seen knockdown, unseen cell line.** Predict a knockdown measured in other lines for a line where it
-  was not measured. The four screens share 1,537 measured genes and 638 knockdowns appear in all four.
+  was not measured. The four screens measure the same 6,642 genes (1,537 of them are in all four gene
+  panels), and 638 knockdowns appear in all four.
 - **S3 - unseen knockdown and unseen cell line.** The hardest setting: transfer both the gene and the cell
   line.
 - **More fusion techniques**, including DeepSets and gated fusion set up as in the lab's LINCS benchmark,

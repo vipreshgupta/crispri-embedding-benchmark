@@ -7,16 +7,16 @@ clickable for their full definitions.
   (retinal pigment epithelium), [[line:hepg2]] (liver) and [[line:jurkat]] (T cell).
 - **Change (response)** - a knockdown's pseudobulk minus the control pseudobulk, gene by gene. Most metrics
   compare the predicted change with the real one.
-- **Control cells** - cells that received a non-targeting guide RNA: the unperturbed reference.
-- **CP10k, log1p** - counts per 10,000: each cell's counts scaled to a total of 10,000; log1p is
-  log(1 + x). The models work on log1p(CP10k) expression.
+- **Control cells** - cells that received a non-targeting guide construct: the unperturbed reference.
+- **CP10k, log1p** - counts per 10,000: each cell's counts scaled to a total of 10,000 over the 6,642
+  measured genes; log1p is log(1 + x). The models work on log1p(CP10k) expression.
 - **CRISPRi** - CRISPR interference: a catalytically dead Cas9 fused to a repressor is guided to a gene's
   promoter and switches the gene down without cutting the DNA.
 - **Essential gene** - a gene that cells need to grow or survive; the screens here target such genes.
 - **Gem group (batch)** - a sequencing batch of the screen. The ridge and linear heads pair each training
   cell with a control cell of the same gem group.
-- **Gene panel** - the genes measured for a line: its 2,000 most variable genes plus the knocked-down genes
-  that the screen measures (about 3,000 genes).
+- **Gene panel** - the genes scored for a line: its 2,000 most variable genes plus the knocked-down genes
+  that the screen measures (about 3,000 genes). All four screens measure the same 6,642 genes.
 - **Knockdown** - one perturbed gene in one cell line, with all the cells that carry a guide against it.
   Also called a perturbation.
 - **Log fold change (LFC)** - the log2 ratio of a gene's expression in a knockdown's cells to that in the
@@ -34,11 +34,11 @@ clickable for their full definitions.
 ## Splits and training
 
 - **Best single (chosen per fold)** - [[model:best_single]]: in each outer fold, the single embedding the
-  training knockdowns prefer (lowest inner energy distance). Not always the best embedding on pds: it picks
-  DepMap in most RPE1 folds, where STRING alone scores higher.
-- **Common random numbers** - every random draw (which cell, which neighbour, which control cell) comes
-  from one generator per knockdown and seed, shared by all models, so differences between models are not
-  due to luck of the draw.
+  training knockdowns prefer (lowest coverage-adjusted inner energy distance). Not always the best embedding
+  on pds: it picks DepMap in most RPE1 folds, where STRING alone scores higher.
+- **Common random numbers** - every random draw for a predicted cell (which training knockdown, neighbour,
+  cell or control cell) comes from one generator per knockdown and seed, shared by all models, so
+  differences between models are not due to luck of the draw.
 - **Energy distance** - a distance between two sets of cells that is 0 only when they have the same
   distribution: 2·E‖X − Y‖ − E‖X − X*‖ − E‖Y − Y*‖, with X, X* drawn from one set and Y, Y* from the
   other. Used to choose settings.
@@ -56,8 +56,11 @@ clickable for their full definitions.
   centre and scale each dimension; keep the 50 main axes of variation.
 - **Linear head** - the last layer of a learned fusion: it predicts the shift of expression, which is
   applied to real control cells.
-- **Mean ± SD** - the mean and standard deviation over the 3 seeds.
-- **Mean-trained** - a head fitted on each knockdown's pseudobulk log-ratio instead of on single cells.
+- **Mean ± SD** - the mean and sample standard deviation over the split seeds (3 for most values; a value
+  from one seed has no ±).
+- **Mean-trained** - a head (for attention pooling, the whole network) fitted on each knockdown's
+  pseudobulk log-ratio - its mean expression over all its cells against the control cells' - instead of on
+  its mean shift in the cell PCA space; its prediction scales control cells gene by gene.
 - **Nested cross-validation** - outer folds for testing, inner folds for choosing settings.
 - **Ridge head** - a regularised linear regression from the embedding to the knockdown's shift in a
   PCA-50 expression space, applied to real control cells.
@@ -69,22 +72,23 @@ clickable for their full definitions.
 - **Upper Bound** - [[model:upper_bound]]: Cell Eval 2's data ceiling, an estimate of the best score the
   noise in the data allows.
 - **Variant** - a version of an embedding: pooling of a language model (CLS, mean, max, min or last
-  token), protein isoform (canonical or mean of all), DNA region (full locus, exons or introns).
+  token; HyenaDNA has no CLS), protein isoform (canonical or the mean of all isoforms), DNA region (full
+  locus, exons or introns).
 
 ## Embeddings
 
 - **Control-cell PCA** - [[model:control_pca]]: a gene's loadings on the main axes of variation of the
   line's control cells.
-- **DepMap** - [[model:depmap_1178]]: how much knocking out a gene hurts the growth of cancer cell lines in
-  the DepMap CRISPR screens (gene effect).
+- **DepMap** - [[model:depmap_1178]]: how much knocking out a gene affects the growth of each of 1,178 cell
+  lines in the DepMap CRISPR screens, relative to the other genes (gene effects z-scored within each line).
 - **Embedding** - a fixed-length vector for each gene, built so that similar genes get similar vectors.
 - **ESM2** - [[model:esm2_650m]] and smaller versions: protein language models of the gene's protein
   sequence.
 - **GenePT** - [[model:genept]]: language-model embeddings of written gene descriptions.
 - **gene2vec** - [[model:gene2vec]]: an embedding learned from gene co-expression across many studies.
 - **HyenaDNA** - [[model:hyenadna]]: a DNA language model of the gene's genomic sequence.
-- **Omics** - [[model:omics]]: a table of multi-omics gene features.
-- **PoPS** - [[model:pops]]: the gene features of the Polygenic Priority Score.
+- **Omics** - [[model:omics]]: a 256-dimensional gene embedding whose origin is not documented.
+- **PoPS** - [[model:pops]]: 256 principal components of the gene features of the Polygenic Priority Score.
 - **STRING** - [[model:string_functional]]: the STRING protein-association network; the embedding places
   each gene by its network neighbourhood.
 - **WikiCrow** - [[model:wikicrow]]: embeddings of machine-written gene articles.
@@ -107,8 +111,8 @@ clickable for their full definitions.
   prediction stays right about direction.
 - **LFC nMAE** - [[metric:de_wilcoxon_lfc_nmae]]: error of the predicted fold changes on the significant
   genes, relative to their real size.
-- **Normalised error** - [[metric:normalised_error]]: noise-corrected error relative to the knockdown's
-  real distance from the control.
+- **Normalised error** - [[metric:normalised_error]]: noise-corrected error summed over the knockdowns,
+  relative to their summed real distance from the control.
 - **pds** - perturbation discrimination score ([[metric:pds_cosine]], [[metric:pds_l1]],
   [[metric:pds_l2]]): how close the prediction is to its own knockdown compared with all others; 1 =
   closest, 0.5 = guess. A knockdown's pds also depends on how distinct its response is: weak responses
@@ -144,8 +148,7 @@ clickable for their full definitions.
   than to the other targets; used in the identity-loss test.
 - **Kernel average, MKL, SNF** - fusions of the embeddings' gene-gene similarity matrices: a plain
   average; a weighted average (multiple kernel learning; with the kNN head the best fusion on identity);
-  similarity network fusion of neighbour graphs (known implementation bug in these runs, see
-  [[page:overview/limitations|Limitations]]).
+  similarity network fusion of neighbour graphs (corrected and rerun on 9 Dec 2026).
 - **Procrustes** - the best rotation of one space onto another. The Procrustes fusion rotates every
   embedding onto STRING and averages them.
 - **Self-attention** - every element of a sequence (here: each embedding of a gene, and the CLS token)

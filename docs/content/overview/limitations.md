@@ -28,7 +28,9 @@ Every result on this site holds under the conditions below. Read them before quo
 
 - **Some metrics have one seed.** For single embeddings, the DE metrics, [[metric:pds_l1]],
   [[metric:pds_l2]], the [[metric:normalised_error]] and the two combined scores exist for seed 0 only;
-  for fusions, the DE metrics and combined scores. These values have no ±.
+  for fusions, the DE metrics and combined scores (for [[model:fusion_attention_knn]] and the identity-loss
+  runs also pds L1, pds L2 and the normalised error). These values have no ±. The fusion control runs have
+  no DE metrics at all.
 - **Leave-one-out control runs** exist for seed 0 only ([[page:fusion/controls|Control runs]]).
 - **Train Mean fallback.** A knockdown whose gene has no vector in an embedding is predicted by
   [[model:train_mean]]. Coverage differs: in [[line:k562]], [[model:wikicrow]] lacks 113 of the 1,383
@@ -39,7 +41,9 @@ Every result on this site holds under the conditions below. Read them before quo
 
 - **The Upper Bound is an estimate.** It comes from three random half-splits of the real cells, with at
   most 25 cells per half, corrected to full depth. It exists for six metrics only (pds cosine, L1, L2,
-  delta Pearson, DE overlap and DE direction).
+  delta Pearson, DE overlap and DE direction). For DE direction it averages over fewer knockdowns than the
+  models - those that still have the 10 significant genes the metric needs at half depth, which respond
+  more strongly.
 - **pds depends on the knockdown.** A knockdown whose response is weak, or that sits in a large cluster
   of near-identical knockdowns, gets a low pds even from a good model
   ([[page:genes/groups|Predictable knockdowns]]).
