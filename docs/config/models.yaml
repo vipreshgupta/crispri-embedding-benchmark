@@ -72,7 +72,8 @@ models:
     shares the most close neighbours with
     the real responses ([[page:alignment/overview|Alignment]]), and is the anchor onto which the Procrustes fusion rotates
     the other embeddings.
-  source: STRING v12, human (9606), functional gene embedding
+  source: STRING functional protein embedding (SPACE project), human (9606), mapped to Ensembl 109 genes; STRING 12.0
+    according to embpy's documentation (the package records no version)
   results:
     single_key: nested__gene__static__string_functional_9606_gene
   dims: 512
@@ -83,7 +84,8 @@ models:
   kind: single
   group: network
   description: node2vec random-walk embedding of the STRING network.
-  source: STRING v12, human, node2vec
+  source: STRING node2vec protein embedding (SPACE project), human (9606), mapped to Ensembl 109 genes; STRING 12.0
+    according to embpy's documentation (the package records no version)
   results:
     single_key: nested__gene__static__string_node2vec_9606_gene
 - id: genept
@@ -100,7 +102,7 @@ models:
   short: GenePT dedup
   kind: single
   group: text
-  description: GenePT with duplicated gene entries removed.
+  description: GenePT without every gene whose vector is identical to another gene's (alias collisions in the source).
   details: |
     Genes that share another gene's vector are dropped, so coverage is lower: 232 of the 1,383 knockdown genes in
     [[line:k562]] (216 to 266 in the other lines) have no vector and are predicted by the [[model:train_mean]]
@@ -113,7 +115,8 @@ models:
   short: GenePT scaled
   kind: single
   group: text
-  description: Scaled version of the GenePT text embedding (the GenePT table used in fusion).
+  description: GenePT text embedding with each of its 3,072 dimensions z-scored across genes, from a separate file keyed
+    by gene symbol, so its coverage differs slightly from GenePT's; the GenePT table used in fusion.
   source: GenePT gene embeddings, scaled
   results:
     single_key: nested__gene__static__genept_scaled
@@ -123,7 +126,8 @@ models:
   short: GenePT scaled dedup
   kind: single
   group: text
-  description: Scaled GenePT with duplicated gene entries removed.
+  description: Scaled GenePT without every gene whose vector is identical to another gene's (alias collisions in the
+    source).
   details: |
     Lower coverage than [[model:genept_scaled]]: 182 of the 1,383 knockdown genes in [[line:k562]] (162 to 199 in the
     other lines) have no vector and are predicted by the [[model:train_mean]] fallback.
@@ -135,11 +139,12 @@ models:
   short: WikiCrow
   kind: single
   group: text
-  description: Embedding of each gene's WikiCrow article (machine-written gene summaries).
+  description: Text embedding from WikiCrow (machine-written gene articles); 4,096 dimensions, z-scored per dimension.
   details: |
-    Not every gene has an article: 113 of the 1,383 knockdown genes in [[line:k562]] (104 to 122 in the other lines)
-    have no vector and are predicted by the [[model:train_mean]] fallback.
-  source: WikiCrow gene articles
+    Not every knockdown gene has a vector: 113 of the 1,383 knockdown genes in [[line:k562]] (104 to 122 in the other
+    lines) have none and are predicted by the [[model:train_mean]] fallback. The package records neither the text nor
+    the embedding model.
+  source: WikiCrow text embedding, scaled
   results:
     single_key: nested__gene__static__wikicrow
   alignment_space: wikicrow
@@ -158,7 +163,8 @@ models:
   short: MiniLM
   kind: single
   group: text
-  description: MiniLM-L6-v2 sentence embedding of the gene's text; pooling chosen per fold.
+  description: MiniLM-L6-v2 run on a short MyGene.info description of the gene (symbol, full name, RefSeq summary);
+    pooled last-layer token states, not the model's own sentence embedding; pooling chosen per fold.
   source: all-MiniLM-L6-v2
   results:
     single_key: nested__gene__text__minilm_l6_v2
@@ -168,15 +174,17 @@ models:
   short: DepMap 1,178 lines
   kind: single
   group: fitness
-  description: How much knocking out the gene hurts growth, across 1,178 DepMap cancer cell lines.
+  description: How much knocking out the gene hurts growth compared with the line's average gene, across 1,178 DepMap
+    cell lines.
   details: |
-    One value per cell line: the CRISPR knockout gene effect (Chronos) of the gene in each of 1,178 DepMap cancer cell
-    lines - negative when losing the gene hurts growth. Its geometry follows how strongly a knockdown changes the cells
-    partly rather than which genes change: it is the best embedding on the ordinal global alignment measures (QSI,
-    TSI) but weak on shared neighbours ([[page:alignment/depmap|Why DepMap is global]]). In [[line:k562]] (all 9 folds)
+    One value per cell line: the CRISPR knockout gene effect of the gene in each of 1,178 DepMap cell lines, z-scored
+    per line across genes - negative when losing the gene hurts growth more than losing the line's average gene. Its
+    geometry follows how strongly a knockdown changes the cells partly rather than which genes change: it is the best
+    embedding on the ordinal global alignment measures (QSI, TSI) but weak on shared neighbours
+    ([[page:alignment/depmap|Why DepMap is global]]). In [[line:k562]] (all 9 folds)
     and [[line:jurkat]] (6 of 9) it picks the ridge head rather than kNN. In [[line:rpe1]], [[model:best_single]] picks
     it in 2 of 9 folds and the 205-line version ([[model:depmap_205]]) in 6.
-  source: DepMap CRISPR gene effect (Chronos), 1,178 cell lines
+  source: DepMap CRISPR gene effect, z-scored per cell line, 1,178 cell lines
   results:
     single_key: nested__gene__static__crispr_gene_effect_1178
   dims: 1178
@@ -200,8 +208,8 @@ models:
   short: PoPS
   kind: single
   group: other
-  description: Gene features of the Polygenic Priority Score (PoPS).
-  source: PoPS gene features
+  description: 256 principal-component scores of the gene features of the Polygenic Priority Score (PoPS).
+  source: PoPS gene features (256 principal-component scores)
   results:
     single_key: nested__gene__static__pops
   alignment_space: pops
@@ -210,7 +218,7 @@ models:
   short: Omics
   kind: single
   group: other
-  description: Multi-omics gene features.
+  description: Omics gene embedding (256 dimensions); its origin is not documented.
   source: Omics gene feature table
   results:
     single_key: nested__gene__static__omics
@@ -419,7 +427,8 @@ models:
   group: early
   technique: concat
   head: ridge
-  description: 'Embeddings joined side by side, then PCA to 50 dimensions. Ridge head: control cells shifted by a linear prediction.'
+  description: 'Embeddings joined side by side, then PCA to 50 dimensions. Ridge head: control cells scaled gene by gene
+    by a predicted shift (ridge in the fold''s 50-dimensional cell PCA space).'
   results:
     fusion_run: fusion__concat__ridge
   flags:
@@ -431,8 +440,9 @@ models:
   group: early
   technique: concat
   head: mean_knn
-  description: Embeddings joined side by side, then PCA to 50 dimensions. kNN head selected on pseudobulk targets (mean-trained
-    version).
+  description: 'Embeddings joined side by side, then PCA to 50 dimensions. kNN head on pseudobulk log-ratios: control cells
+    scaled gene by gene by the average log-ratio of the most similar training knockdowns, k chosen by log-ratio error
+    (mean-trained version).'
   results:
     fusion_run: fusion__concat__mean_knn
   flags:
@@ -469,7 +479,8 @@ models:
   technique: gcca
   head: ridge
   description: 'Generalised CCA finds directions shared by all embeddings (MAXVAR); the fused value is the mean of the projections.
-    Ridge head: control cells shifted by a linear prediction.'
+    Ridge head: control cells scaled gene by gene by a predicted shift (ridge in the fold''s 50-dimensional cell PCA
+    space).'
   results:
     fusion_run: fusion__gcca__ridge
   flags:
@@ -493,7 +504,7 @@ models:
   technique: procrustes
   head: ridge
   description: 'Every embedding rotated onto STRING''s space (orthogonal Procrustes), then averaged. Ridge head: control cells
-    shifted by a linear prediction.'
+    scaled gene by gene by a predicted shift (ridge in the fold''s 50-dimensional cell PCA space).'
   results:
     fusion_run: fusion__procrustes__ridge
   flags:
@@ -518,8 +529,8 @@ models:
   group: middle
   technique: kernel
   head: ridge
-  description: 'Average of the embeddings'' cosine similarity (kernel) matrices. Ridge head: control cells shifted by a linear
-    prediction.'
+  description: 'Average of the embeddings'' cosine similarity (kernel) matrices. Ridge head: control cells scaled gene by
+    gene by a predicted shift (kernel ridge on a positive semi-definite version of the fused similarity).'
   results:
     fusion_run: fusion__kernel__ridge
   flags:
@@ -531,9 +542,9 @@ models:
   group: middle
   technique: snf
   head: knn
-  description: 'Similarity network fusion (Wang et al. 2014, as in the SNFtool reference code; 20 neighbours, 20
-    iterations): the embeddings'' neighbour graphs are fused iteratively. Corrected and rerun on 9 Dec 2026. kNN head:
-    real cells of the most similar training knockdowns.'
+  description: 'Similarity network fusion (Wang et al. 2014, with the paper''s affinity and the fusion steps of the SNFtool
+    reference code; 20 neighbours, 20 iterations): the embeddings'' neighbour graphs are fused iteratively. Corrected
+    and rerun on 9 Dec 2026. kNN head: real cells of the most similar training knockdowns.'
   results:
     fusion_run: fusion__snf__knn
   flags:
@@ -545,9 +556,10 @@ models:
   group: middle
   technique: snf
   head: ridge
-  description: 'Similarity network fusion (Wang et al. 2014, as in the SNFtool reference code; 20 neighbours, 20
-    iterations): the embeddings'' neighbour graphs are fused iteratively. Corrected and rerun on 9 Dec 2026. Ridge head:
-    control cells shifted by a linear prediction (kernel ridge on the fused similarity).'
+  description: 'Similarity network fusion (Wang et al. 2014, with the paper''s affinity and the fusion steps of the SNFtool
+    reference code; 20 neighbours, 20 iterations): the embeddings'' neighbour graphs are fused iteratively. Corrected
+    and rerun on 9 Dec 2026. Ridge head: control cells scaled gene by gene by a predicted shift (kernel ridge on a
+    positive semi-definite version of the fused similarity).'
   results:
     fusion_run: fusion__snf__ridge
   flags:
@@ -579,7 +591,8 @@ models:
   technique: mkl
   head: ridge
   description: 'Multiple kernel learning: a weighted average of kernels, weights from alignment with the responses. Ridge
-    head: control cells shifted by a linear prediction.'
+    head: control cells scaled gene by gene by a predicted shift (kernel ridge on a positive semi-definite version of
+    the fused similarity).'
   results:
     fusion_run: fusion__mkl__ridge
   flags:
@@ -591,7 +604,8 @@ models:
   group: late
   technique: average
   head: knn
-  description: 'Each embedding predicts on its own; the predictions are averaged. kNN head: real cells of the most similar
+  description: 'Each embedding predicts on its own, with equal weights. kNN head: each predicted cell is a real cell drawn
+    from one embedding (picked with equal chance among those the gene has) and one of that embedding''s most similar
     training knockdowns.'
   results:
     fusion_run: fusion__average__knn
@@ -604,8 +618,8 @@ models:
   group: late
   technique: average
   head: ridge
-  description: 'Each embedding predicts on its own; the predictions are averaged. Ridge head: control cells shifted by a linear
-    prediction.'
+  description: 'Each embedding predicts on its own; the predictions are averaged. Ridge head: control cells scaled gene by
+    gene by a predicted shift (ridge in the fold''s 50-dimensional cell PCA space).'
   results:
     fusion_run: fusion__average__ridge
   flags:
@@ -618,7 +632,8 @@ models:
   technique: stacking
   head: knn
   description: 'Each embedding predicts on its own; non-negative weights learned on held-out training knockdowns combine the
-    predictions. kNN head: real cells of the most similar training knockdowns.'
+    predictions. kNN head: each predicted cell is a real cell drawn from one embedding (picked by its weight) and one of
+    that embedding''s most similar training knockdowns.'
   results:
     fusion_run: fusion__stacking__knn
 - id: fusion_stacking_ridge
@@ -629,7 +644,8 @@ models:
   technique: stacking
   head: ridge
   description: 'Each embedding predicts on its own; non-negative weights learned on held-out training knockdowns combine the
-    predictions. Ridge head: control cells shifted by a linear prediction.'
+    predictions. Ridge head: control cells scaled gene by gene by a predicted shift (ridge in the fold''s 50-dimensional
+    cell PCA space).'
   results:
     fusion_run: fusion__stacking__ridge
   flags:
@@ -646,7 +662,8 @@ models:
   details: |
     The attention pooling network of [[model:fusion_attention_linear]], trained in the same way, but its 128-d fused
     vector (the input of the linear head) is used as the gene's embedding in the benchmark's kNN head; *k* is chosen with
-    the epoch and the other settings by the inner cross-validation. It reaches STRING's level on identity
+    the other settings by the inner cross-validation (energy distance), while the number of epochs comes from the linear
+    head's early stopping, as in the linear version. It reaches STRING's level on identity
     ([[metric:pds_cosine]] {{v:fusion_attention_knn:pds_cosine:all}}; the best fusion on identity is
     [[model:fusion_mkl_knn]]) and lowers the error compared with STRING alone ([[metric:pooled_r2]]
     {{v:fusion_attention_knn:pooled_r2:all}}). See [[page:fusion/attention|Attention pooling]].
@@ -660,13 +677,15 @@ models:
   technique: attention
   head: linear
   description: 'Neural network: one encoder per embedding, gated attention weights per gene, weighted sum (not self-attention).
-    Linear head on the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+    Linear head on the network''s fused vector: control cells scaled gene by gene by a predicted shift (in the fold''s
+    50-dimensional cell PCA space).'
   details: |
     One encoder per embedding (Linear 50→128 + ReLU); a gated attention score per gene and embedding plus one learned
     global weight per embedding; a masked softmax over the embeddings present gives weights that sum to 1; the fused
-    vector is the weighted sum (128-d); a linear head predicts the pseudobulk shift in PCA-50 space, applied to real
-    control cells. About 82,000 parameters. Trained on the squared error of each training knockdown's shift (AdamW,
-    full batch, early stopping on the inner folds; dropout and weight decay chosen by inner energy distance).
+    vector is the weighted sum (128-d); a linear head predicts the knockdown's mean shift in the fold's PCA-50 cell
+    space, which scales real control cells gene by gene. About 82,000 parameters. Trained on the squared error of each
+    training knockdown's shift (AdamW, full batch, early stopping on the inner folds; dropout and weight decay chosen
+    by inner energy distance).
 
     The weights are far from uniform: DepMap gets the largest share in [[line:k562]], [[line:rpe1]] and [[line:hepg2]]
     (up to 0.31 in RPE1), STRING in [[line:jurkat]]; HyenaDNA is almost switched off (0.03 or less). Gated fusion, with
@@ -674,9 +693,10 @@ models:
 
     Its identity ({{v:fusion_attention_linear:pds_cosine:all}}) is below that of the kNN version, and its
     [[metric:delta_pearson]] ({{v:fusion_attention_linear:delta_pearson:all}}) is below Train Mean's. A hypothesis:
-    the cell-trained shift (a PCA-50 shift per cell) loses the pattern; trained on pseudobulk log-ratios
-    ([[model:fusion_attention_mean_linear]]) the same network recovers the pattern and gives the lowest error on the
-    site, but not identity. See [[page:fusion/attention|Attention pooling]].
+    the cell-trained shift (one PCA-50 shift per knockdown, the same per-gene factor for every emitted control cell)
+    loses the pattern; trained on pseudobulk log-ratios ([[model:fusion_attention_mean_linear]]) the same network
+    recovers the pattern and gives the lowest error on the site, but not identity. See
+    [[page:fusion/attention|Attention pooling]].
   results:
     fusion_run: fusion__attention__linear
 - id: fusion_attention_mean_linear
@@ -689,8 +709,9 @@ models:
   description: 'Neural network: one encoder per embedding, gated attention weights per gene, weighted sum (not self-attention).
     Linear head trained on pseudobulk log-ratios (mean-trained version).'
   details: |
-    The attention pooling network of [[model:fusion_attention_linear]], with its head fitted on each training
-    knockdown's pseudobulk log-ratio (same squared error) instead of on single cells. It has the lowest error on the
+    The attention pooling network of [[model:fusion_attention_linear]], but the whole network is trained on each
+    training knockdown's pseudobulk log-ratio (one output per panel gene; squared error, also for early stopping and the
+    choice of settings) instead of on the cell-level PCA-50 shift. It has the lowest error on the
     site ([[metric:pooled_r2]] {{v:fusion_attention_mean_linear:pooled_r2:all}}) and recovers the pattern
     ([[metric:delta_pearson]] {{v:fusion_attention_mean_linear:delta_pearson:all}}), but not identity
     ({{v:fusion_attention_mean_linear:pds_cosine:all}}, below STRING alone). See [[page:fusion/heads|Heads matter most]].
@@ -706,7 +727,8 @@ models:
   technique: transformer
   head: linear
   description: 'Neural network: each embedding is a token; self-attention across embeddings; CLS token to the head. Linear
-    head on the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+    head on the network''s fused vector: control cells scaled gene by gene by a predicted shift (in the fold''s
+    50-dimensional cell PCA space).'
   details: |
     Each embedding becomes a token (Linear 50→128 plus a learned embedding-type vector); a learned CLS token is put in
     front; 1 or 2 pre-norm transformer encoder layers (4 heads, feed-forward 256, dropout 0.1 or 0.3; two layers chosen
@@ -723,7 +745,7 @@ models:
   technique: gated
   head: linear
   description: 'Neural network: one encoder per embedding, one learned global weight per embedding. Linear head on the network''s
-    fused vector: control cells shifted by the predicted pseudobulk change.'
+    fused vector: control cells scaled gene by gene by a predicted shift (in the fold''s 50-dimensional cell PCA space).'
   results:
     fusion_run: fusion__gated__linear
   flags:
@@ -736,7 +758,8 @@ models:
   technique: deepsets
   head: linear
   description: 'Neural network: one encoder per embedding, mean over the embeddings present, then an MLP. Linear head on the
-    network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+    network''s fused vector: control cells scaled gene by gene by a predicted shift (in the fold''s 50-dimensional cell
+    PCA space).'
   results:
     fusion_run: fusion__deepsets__linear
   flags:
@@ -748,8 +771,9 @@ models:
   group: learned
   technique: concat_linear
   head: linear
-  description: 'Control for the learned fusions: the concatenated embeddings straight into the linear head. Linear head on
-    the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+  description: 'Control for the learned fusions: the concatenated embeddings and their missing flags go straight into the
+    linear head, with no network. Linear head: control cells scaled gene by gene by a predicted shift (in the fold''s
+    50-dimensional cell PCA space).'
   details: |
     No fusion network at all: the nine preprocessed embeddings and a missing flag per embedding go straight into a
     zero-initialised linear head, trained like the learned fusions (weight decay chosen from 10⁻⁴ to 10⁻¹). If the
@@ -779,12 +803,13 @@ models:
   technique: attention_rank
   head: linear
   description: 'Attention pooling trained with MSE plus an identity (InfoNCE) term; K562 test of 8 Dec 2026. Linear head on
-    the network''s fused vector: control cells shifted by the predicted pseudobulk change.'
+    the network''s fused vector: control cells scaled gene by gene by a predicted shift (in the fold''s 50-dimensional
+    cell PCA space).'
   details: |
     **New test, K562 only.** The attention pooling network of [[model:fusion_attention_linear]] with loss = MSE + λ ·
-    InfoNCE: each prediction, centred on the training mean, must be closer (cosine) to its own knockdown's real shift than
-    to the other training knockdowns' shifts (temperature 0.1). λ ∈ {0.5, 2} and dropout {0.1, 0.3} chosen by the inner
-    cross-validation; weight decay fixed at 10⁻⁴. 3 seeds.
+    InfoNCE: with predictions and real shifts both centred on the training mean, each prediction must be closer (cosine)
+    to its own knockdown's real shift than to the other training knockdowns' shifts (temperature 0.1). λ ∈ {0.5, 2} and
+    dropout {0.1, 0.3} chosen by the inner cross-validation; weight decay fixed at 10⁻⁴. 3 seeds.
 
     **Result: the identity term did not help.** Compared with [[model:fusion_attention_linear]] in K562 it is worse on
     every metric, including identity ([[metric:pds_cosine]] {{v:fusion_attention_rank_linear:pds_cosine:k562}} vs
@@ -926,7 +951,8 @@ models:
   group: control
   base: fusion_concat_knn
   variant: minus-depmap-line
-  description: DepMap with the screened cell line's own columns removed.
+  description: DepMap with the screened cell line's own columns removed (for K562 also a derived line; for RPE1, which
+    has no plain column, its five derived clones).
   results:
     fusion_run: fusion__concat__knn__minus-depmap-line
 - id: ctrl_concat_knn__plus_minilm
@@ -1066,7 +1092,8 @@ models:
   group: control
   base: fusion_attention_linear
   variant: minus-depmap-line
-  description: DepMap with the screened cell line's own columns removed.
+  description: DepMap with the screened cell line's own columns removed (for K562 also a derived line; for RPE1, which
+    has no plain column, its five derived clones).
   results:
     fusion_run: fusion__attention__linear__minus-depmap-line
 - id: ctrl_attention_linear__plus_minilm
