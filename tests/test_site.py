@@ -399,6 +399,46 @@ def test_zoom(page, base: str) -> PageResult:
     return res
 
 
+DETAILS_STATE_JS = """(d) => ({open: d.open, h: d.getBoundingClientRect().height,
+  sh: d.querySelector(':scope > summary').getBoundingClientRect().height,
+  katex: d.querySelectorAll('.katex').length, terms: d.querySelectorAll('[data-ref], .term').length,
+  text: (d.innerText || '').length})"""
+
+
+def test_details(page, base: str) -> PageResult:
+    """Exact details (<details> in the texts): closed by default, open on click, maths and terms rendered."""
+    res = PageResult("exact details", "light")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.goto(f"{base}?n=details#/reference/computation", wait_until="domcontentloaded")
+    wait_ready(page)
+    blocks = page.query_selector_all(".prose details")
+    res.check(len(blocks) >= 14, f"only {len(blocks)} exact-details blocks on 'How it is computed'")
+    res.check(not any(d.evaluate("(d) => d.open") for d in blocks), "an exact-details block is open by default")
+    soon = page.query_selector_all(".note--soon, .ui-note--soon")
+    res.check(not soon, f"{len(soon)} exact-details files are missing ('text coming soon')")
+    if not blocks:
+        return res
+    rendered_maths = False
+    for i, d in enumerate(blocks):
+        summary = d.query_selector(":scope > summary")
+        summary.scroll_into_view_if_needed()
+        closed = d.evaluate(DETAILS_STATE_JS)
+        summary.click()
+        page.wait_for_timeout(60)
+        st = d.evaluate(DETAILS_STATE_JS)
+        res.check(st["open"] and st["h"] > closed["h"] + 40, f"block {i + 1} does not open on click ({closed} -> {st})")
+        res.check(st["text"] > 300, f"block {i + 1} holds only {st['text']} characters")
+        rendered_maths = rendered_maths or st["katex"] > 0
+        summary.click()
+        page.wait_for_timeout(30)
+        res.check(not d.evaluate("(d) => d.open"), f"block {i + 1} does not close on a second click")
+    res.check(rendered_maths, "no formula is rendered inside the exact details")
+    raw = page.evaluate("() => [...document.querySelectorAll('.prose details')].map(d => d.innerText)"
+                        ".filter(t => /\\{\\{|\\[\\[|\\$\\$/.test(t)).length")
+    res.check(raw == 0, f"{raw} exact-details blocks show unrendered macros or maths")
+    return res
+
+
 # ------------------------------------------------------------------------------------------ main
 
 def main() -> int:
@@ -479,6 +519,15 @@ def main() -> int:
                     results.append(zr)
                     print(f"  {'ok  ' if not zr.failures else 'FAIL'} hover zoom (heatmap, matrix, UMAP magnifier)"
                           + ("" if not zr.failures else "  <- " + "; ".join(zr.failures)), flush=True)
+                    try:
+                        dr = test_details(page, base)
+                    except Exception as exc:
+                        dr = PageResult("exact details", theme)
+                        dr.check(False, f"details test crashed: {type(exc).__name__}: {str(exc)[:200]}")
+                    dr.seconds = 0
+                    results.append(dr)
+                    print(f"  {'ok  ' if not dr.failures else 'FAIL'} exact details (closed by default, open on click)"
+                          + ("" if not dr.failures else "  <- " + "; ".join(dr.failures[:3])), flush=True)
                 context.close()
         finally:
             browser.close()
