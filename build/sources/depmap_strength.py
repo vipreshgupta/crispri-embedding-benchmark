@@ -1,15 +1,16 @@
 """Why DepMap aligns best globally: knockdown response strength -> docs/data/depmap_strength.json.
 
-DepMap (how much losing a gene hurts the growth of cancer cell lines) is the best embedding on the global
-alignment measures (QSI, TSI) but weak on the local one (shared neighbours). Hypothesis: the large-scale
-structure of the response space is mostly "how strongly does the knockdown change the cells", and DepMap's
-essentiality signal encodes exactly that.
+DepMap (CRISPR knockout gene effects in 1,178 cell lines, z-scored per line across genes) is the best
+embedding on the global alignment measures (QSI, TSI) but weak on the local one (shared neighbours).
+Hypothesis: the large-scale structure of the response space is mostly "how strongly does the knockdown
+change the cells", and DepMap's essentiality signal encodes exactly that.
 
 Per cell line, on the knockdowns whose gene has all nine fusion embeddings (the alignment gene set):
 
-1. ``rho``: Spearman correlation between DepMap's mean gene effect (mean over its cell lines; negative =
-   essential) and the response strength = L2 norm of the knockdown's log-ratio to the control pseudobulk
-   over the gene panel (pseudocount from build/config.yaml, knockdown target columns removed, not centred);
+1. ``rho``: Spearman correlation between DepMap's mean gene effect (mean of the z-scored effects over its
+   cell lines; negative = more essential than a line's average gene) and the response strength = L2 norm
+   of the knockdown's log-ratio to the control pseudobulk over the gene panel (pseudocount from
+   build/config.yaml, knockdown target columns removed, not centred);
 2. ``cv``: how well each of the nine embeddings predicts log response strength. Ridge regression on the
    embedding as the fusion sees it (z-score + PCA 50 + balance, ``build_viewset`` fitted on the line's
    knockdowns), k-fold cross-validation with the same folds for every embedding; the value is the Spearman

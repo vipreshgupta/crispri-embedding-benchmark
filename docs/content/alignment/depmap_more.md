@@ -1,6 +1,8 @@
 ## Why strength
 
-DepMap records how much losing a gene hurts the growth of cancer cell lines. Essential genes tend to give
+DepMap records how much knocking out a gene hurts the growth of each of its cell lines (here 1,178 lines,
+z-scored per line across genes, so negative means more essential than the line's average gene). Essential
+genes tend to give
 strong knockdown responses, and the large-scale structure of the response space is to a good part "how
 strongly does this knockdown change the cells". DepMap captures much of that.
 

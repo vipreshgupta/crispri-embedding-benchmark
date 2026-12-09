@@ -8,8 +8,9 @@ wrote it; the date of the build is in the manifest.
 > - **Data**: the Replogle–Nadig genome-scale CRISPRi Perturb-seq screens of essential genes in K562,
 >   RPE1, HepG2 and Jurkat (Replogle et al., Cell 2022: K562, RPE1; Nadig et al., Nature Genetics 2025:
 >   HepG2, Jurkat). The gene embeddings come from
->   their public sources (STRING v12, GenePT, DepMap CRISPR gene effect, PoPS, ESM2, HyenaDNA and the
->   others; source and version on each model card, [[page:setup/embeddings|The 20 embeddings]]).
+>   their public sources (STRING via the SPACE project, GenePT, DepMap CRISPR gene effect, PoPS, ESM2,
+>   HyenaDNA and the others; source and version on each model card,
+>   [[page:setup/embeddings|The 20 embeddings]]).
 > - **Evaluation**: Cell Eval 2, version 0.22.0 (metrics, data ceiling and combined scores).
 > - **Splits**: 3 random seeds (0, 1, 2), each with 3 outer and 3 inner folds.
 > - **Build date**: see the footer of every page (from `docs/data/manifest.json`).

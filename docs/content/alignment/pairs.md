@@ -14,7 +14,7 @@ its value.
   biology.
 - **DepMap stands apart**: it shares few neighbours with any other embedding (its closest are STRING and
   [[model:omics]]: STRING on shared neighbours, QSI and CCA, Omics on TSI, CKA and Procrustes). Its
-  information - how essential a gene is across cancer cell lines - is not in the others, which fits its
+  information - how essential a gene is across the DepMap cell lines - is not in the others, which fits its
   distinct role in the [[page:alignment/depmap|response-strength analysis]].
 - **HyenaDNA shares almost no neighbours with any other embedding.**
 

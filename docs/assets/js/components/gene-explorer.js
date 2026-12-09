@@ -341,7 +341,7 @@ registerComponent('gene-explorer', {
               : { title: 'Response group', note: notInSet }),
           stat('DepMap gene effect', isNum(depmap) ? f.num(depmap, 2) : f.dash,
             isNum(depmap) ? 'mean over DepMap lines' : 'not in the UMAP set',
-            { title: 'DepMap mean gene effect', note: isNum(depmap) ? 'Mean CRISPR knockout gene effect (Chronos) over the DepMap cell lines; negative when losing the gene hurts growth.' : notInSet }),
+            { title: 'DepMap mean gene effect', note: isNum(depmap) ? 'Mean over the 1,178 DepMap cell lines of the CRISPR knockout gene effect, z-scored per line across genes; negative = more essential than the average gene of a line.' : notInSet }),
           stat('In UMAP set', si >= 0 ? 'Yes' : 'No', si >= 0 ? 'all nine embeddings' : 'an embedding is missing',
             { title: 'UMAP set', note: 'The neighbourhood views use only the genes that have all nine fusion embeddings.' }),
         ));

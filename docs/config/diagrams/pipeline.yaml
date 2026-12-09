@@ -34,7 +34,7 @@ nodes:
     kind: input
     info: |
       One vector per knocked-down gene, made from outside knowledge about the gene: protein networks
-      (STRING), text (GenePT, WikiCrow, BERT, MiniLM), fitness across cancer cell lines (DepMap), other
+      (STRING), text (GenePT, WikiCrow, BERT, MiniLM), fitness across 1,178 cell lines (DepMap), other
       gene priors (PoPS, Omics, gene2vec) and sequence models (ESM2, HyenaDNA). One, control-cell PCA,
       comes from the screen's own control cells. Fusions combine nine of them.
 
