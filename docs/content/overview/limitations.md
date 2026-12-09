@@ -50,10 +50,3 @@ Every result on this site holds under the conditions below. Read them before quo
   (for example 1,156 of the 1,383 knockdowns in K562) and real data only - no predictions.
 - Response-group names are automatic GO labels, not curated annotations
   ([[page:genes/umap|UMAP explorer]]).
-
-## Known issue
-
-- **SNF fusion.** The two SNF runs ([[model:fusion_snf_knn]], [[model:fusion_snf_ridge]]) score at chance
-  because of an implementation bug: the SNF iteration was not renormalised, so the fused similarity
-  collapsed to a single pattern. Their numbers are not a result, are hidden from the matrices and are left
-  out of every ranking. A rerun is pending.

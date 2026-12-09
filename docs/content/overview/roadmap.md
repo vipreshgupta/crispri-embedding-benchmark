@@ -23,7 +23,6 @@ Done so far for S2:
 
 | Finding | Next step |
 |---|---|
-| The SNF runs score at chance because of an implementation bug ([[page:overview/limitations\|Limitations]]). | Fix the renormalisation, add a check that the fused similarity is not degenerate, and rerun SNF. |
 | Settings are chosen by energy distance but scored on pds; this picks DepMap in RPE1, where STRING alone is better. | Also select on pds (or a mix of metrics) and compare the outcomes. |
 | [[model:fusion_mkl_knn]], a weighted kernel average with the kNN head, is the best fusion on identity. | Learn the kernels (or the kernel weights) directly for the kNN head. |
 | Training the attention network on pseudobulk log-ratios restores the pattern and gives the lowest error, but not identity. | A shift head trained on pseudobulk targets with a kNN-like read-out, to get the error of one and the identity of the other. |

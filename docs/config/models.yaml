@@ -531,15 +531,13 @@ models:
   group: middle
   technique: snf
   head: knn
-  description: 'Known issue: implementation bug (the SNF iteration was not renormalised, so the fused similarity collapsed
-    to a single pattern); the 0.50 scores are not a result. Rerun pending. Similarity network fusion: the embeddings''
-    neighbour graphs are fused iteratively. kNN head: real cells of the most similar training knockdowns.'
+  description: 'Similarity network fusion (Wang et al. 2014, as in the SNFtool reference code; 20 neighbours, 20
+    iterations): the embeddings'' neighbour graphs are fused iteratively. Corrected and rerun on 9 Dec 2026. kNN head:
+    real cells of the most similar training knockdowns.'
   results:
     fusion_run: fusion__snf__knn
   flags:
   - secondary
-  - hidden_in_matrix
-  - known_issue
 - id: fusion_snf_ridge
   label: SNF (ridge)
   short: SNF · ridge
@@ -547,15 +545,13 @@ models:
   group: middle
   technique: snf
   head: ridge
-  description: 'Known issue: implementation bug (the SNF iteration was not renormalised, so the fused similarity collapsed
-    to a single pattern); the 0.50 scores are not a result. Rerun pending. Similarity network fusion: the embeddings''
-    neighbour graphs are fused iteratively. Ridge head: control cells shifted by a linear prediction.'
+  description: 'Similarity network fusion (Wang et al. 2014, as in the SNFtool reference code; 20 neighbours, 20
+    iterations): the embeddings'' neighbour graphs are fused iteratively. Corrected and rerun on 9 Dec 2026. Ridge head:
+    control cells shifted by a linear prediction (kernel ridge on the fused similarity).'
   results:
     fusion_run: fusion__snf__ridge
   flags:
   - secondary
-  - hidden_in_matrix
-  - known_issue
 - id: fusion_mkl_knn
   label: MKL (kNN)
   short: MKL · kNN

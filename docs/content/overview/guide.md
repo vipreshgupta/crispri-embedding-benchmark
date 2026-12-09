@@ -50,8 +50,8 @@ and this browser remembers them for your next visit. Press **Pinned** to unpin.
   "X% of the way from Train Mean to the Upper Bound". A negative value means below Train Mean.
 - **Grey, hatched cells** have no value. The tooltip gives the reason - for example, Cell Eval 2 defines no
   Upper Bound for error metrics, and the identity-loss test was run on [[line:k562]] only.
-- Runs with a **known issue** (today: the two SNF fusions) are hidden from the matrices and left out of
-  every ranking; see [[page:overview/limitations|Limitations]].
+- Runs with a **known issue** would be hidden from the matrices and left out of every ranking; there are
+  none at present (the SNF fusions were corrected and rerun on 9 Dec 2026).
 
 ## Where to start
 

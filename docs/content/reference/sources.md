@@ -18,7 +18,6 @@ wrote it; the date of the build is in the manifest.
 > - **Check**: `python tests/check_data.py` recomputes a sample of about 300 numbers straight from the
 >   result files with independent code and compares them with the site's data files; the last check
 >   found no mismatches.
-> - **Known issue**: the SNF fusion runs (see [[page:overview/limitations|Limitations]]).
 
 ## Inputs
 

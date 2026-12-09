@@ -20,10 +20,11 @@ dimensions by PCA. The result is used like a single embedding.
 - **Procrustes** rotates every embedding onto STRING (the best orthogonal rotation, fitted on the training
   genes) and averages the rotated vectors.
 - **Kernel average** averages the embeddings' gene-gene cosine-similarity matrices.
-- **SNF** (similarity network fusion) merges the embeddings' neighbour graphs step by step. *Known
-  issue:* in these runs the SNF iteration was not renormalised, so the fused similarity collapsed to a
-  single pattern and both SNF runs score at chance. Their numbers are not a result; they are hidden from
-  the matrices and a rerun is pending.
+- **SNF** (similarity network fusion) merges the embeddings' neighbour graphs step by step: each
+  embedding's similarities are repeatedly passed through the other embeddings' 20 nearest neighbours
+  (20 iterations) and renormalised after every step, as in the reference SNFtool code. The first SNF
+  runs skipped that renormalisation and collapsed to a single pattern; they were corrected and rerun on
+  9 Dec 2026, and every fusion is now checked for a collapsed similarity before it is used.
 - **MKL** (multiple kernel learning) is a weighted kernel average; the weights can follow how well each
   embedding's similarities match the training knockdowns' responses. With the kNN head it is the best fusion on identity
   ([[model:fusion_mkl_knn]]).

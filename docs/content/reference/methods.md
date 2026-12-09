@@ -159,9 +159,14 @@ filled in, excluded from softmaxes and means.
   matrix Pᵥ = Xᵥ(XᵥᵀXᵥ + λI)⁻¹Xᵥᵀ, λ = reg × trace / dimension, reg ∈ {0.1, 1}, 50 dimensions, each gene the
   mean of its views' projections; Procrustes: every view rotated onto STRING with R = UVᵀ (orthogonal
   Procrustes on the training genes that have both), then averaged; kernel average of the views' cosine
-  similarities; SNF (similarity network fusion; 20 neighbours, 20 iterations - *known issue*: the
-  iteration was not renormalised, so the fused similarity collapsed to a single, rank-one pattern and both
-  SNF runs score at chance; rerun pending); MKL: a kernel average weighted
+  similarities; SNF (similarity network fusion, Wang et al. 2014, following the SNFtool 2.3 reference
+  code: per view the scaled exponential affinity with 20 neighbours and μ = 0.5, each status matrix
+  normalised to rows of ½ off the diagonal and ½ on it, 20 iterations of
+  Pᵥ ← Sᵥ (mean of the other views' P) Sᵥᵀ with Sᵥ the row-normalised 20-nearest-neighbour graph,
+  renormalised and symmetrised after every iteration, then averaged and normalised once more; the kNN head
+  uses this similarity, kernel ridge a positive semi-definite version of it, made by a constant shift of
+  the diagonal (Roth et al. 2003) - corrected and rerun on 9 Dec 2026, the first runs skipped the
+  per-iteration renormalisation and had collapsed); MKL: a kernel average weighted
   by each view's centred kernel-target alignment with the training responses (alignment, squared alignment
   or uniform weights, chosen by the inner cross-validation).
 - *Late* - average of the single-view predictions, or stacking with non-negative weights fitted by

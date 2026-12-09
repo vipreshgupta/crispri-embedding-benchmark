@@ -5,8 +5,7 @@ middle, late, learned - see [[page:fusion/methods|Methods]]), darker = better wi
 value. The bars give the 4-line mean and the share of the gap between Train Mean and the Upper Bound that
 is closed. The main runs are shown first; **show all** adds the secondary ones (ridge heads, kernel
 average, average of predictions, the mean-trained versions, gated fusion, DeepSets, concatenation + linear
-head and the identity-loss test). The two SNF runs are hidden: they have a known implementation bug
-([[page:overview/limitations|Limitations]]).
+head, the identity-loss test and SNF).
 
 ## Main messages
 
@@ -45,5 +44,6 @@ head and the identity-loss test). The two SNF runs are hidden: they have a known
 - Head comparisons on the DE metrics are partly confounded by what the heads emit: kNN heads return real
   cells, shift heads return scaled control cells with fractional counts, which affects the Wilcoxon test.
 - The Upper Bound is an estimate and exists for pds, delta Pearson, DE overlap and DE direction only.
-- [[model:fusion_snf_knn]] and [[model:fusion_snf_ridge]]: known implementation bug; their scores are not a
-  result and they are left out of every ranking.
+- [[model:fusion_snf_knn]] and [[model:fusion_snf_ridge]] were corrected and rerun on 9 Dec 2026 (the
+  first SNF runs had collapsed to a single pattern and scored at chance); with the kNN head SNF now scores
+  {{v:fusion_snf_knn:pds_cosine:all}} on [[metric:pds_cosine]].
