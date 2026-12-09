@@ -69,7 +69,7 @@ metrics:
       knocked-down target that is measured are removed from the gene space first, so a prediction cannot score by
       lowering its own target gene. Changes are taken against the real control pseudobulk. The value
       shown is the mean over the line's knockdowns.
-    formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad r_p = \#\{\, j \neq p : d(\hat\delta_p, \delta_j) < d(\hat\delta_p, \delta_p) \,\}'
+    formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad r_p = \#\{\, j \neq p : d_j < d_p \,\} + \tfrac{1}{2}\,\#\{\, j \neq p : d_j = d_p \,\},\quad d_j = d(\hat\delta_p, \delta_j)'
     notes: |
       Available for all 3 seeds (single embeddings, fusions and baselines; the leave-one-out control runs have
       seed 0 only). A prediction that is the same for every knockdown averages 0.5. Upper Bound available
@@ -102,9 +102,10 @@ metrics:
     formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad d(a,b) = \sum_g |a_g - b_g|'
     notes: |
       Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
-      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Computed with Cell Eval 2's current conventions (rank denominator *N* − 1, every
-      target gene excluded, real control), so values are not directly comparable with numbers from the 2025
-      challenge leaderboard. Upper Bound available.
+      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Computed with
+      Cell Eval 2's current conventions (rank denominator *N* − 1, ties at the average rank, every target gene
+      excluded, real control, pseudobulks of summed counts), so values are not directly comparable with
+      numbers from the 2025 challenge leaderboard. Upper Bound available.
 
   - id: pds_l2
     label: pds L2
@@ -158,8 +159,9 @@ metrics:
       Available for all 3 seeds (leave-one-out control runs: seed 0 only). Compare with [[model:train_mean]]
       rather than with 0: many knockdowns share part of their response, so the average training knockdown
       already correlates with them, and how much differs a lot between cell lines. Upper Bound available.
-      Fusions whose head shifts control cells and is trained on single cells (ridge, linear) score below Train
-      Mean here, although they are above it on identity.
+      Fusions with a ridge or linear head trained on the cells' mean residual in the fold's cell PCA space
+      (which then scales control cells) score below Train Mean here, although they are above it on identity;
+      their mean-trained versions are above Train Mean.
 
   # ------------------------------------------------------------------ error
   - id: pooled_r2
@@ -228,12 +230,14 @@ metrics:
     ceiling: false
     definition: |
       **How far off is the predicted change, on average per gene?** The mean, over the genes, of the
-      absolute difference between the predicted and the real change. 0 = perfect. This is the "MAE" of
-      the Virtual Cell Challenge.
+      absolute difference between the predicted and the real change. 0 = perfect. Here it equals the "MAE"
+      member of the [[metric:vcc_score]].
 
       Precisely: Cell Eval 2 `delta_mae` - mean over the gene panel of |predicted change − real change|.
-      The challenge's MAE compares the two expression profiles directly; with the real control used on
-      both sides (Cell Eval 2's current setting) the control cancels and the two are the same number.
+      Cell Eval 2's VCC profile scores `expr_mae` instead, the MAE between the two expression profiles;
+      with the real control used on both sides (Cell Eval 2's current setting) the control cancels and the
+      two are the same number (up to rounding). The challenge itself used cell-eval's original (version 1)
+      conventions, so its own MAE values differ from these.
     formula: '\mathrm{MAE}_\delta(p) = \frac{1}{G}\sum_{g=1}^{G}\big|\hat\delta_{pg} - \delta_{pg}\big|'
     notes: |
       Available for all 3 seeds (leave-one-out control runs: seed 0 only). Its scale depends on the cell line,
@@ -254,21 +258,24 @@ metrics:
     definition: |
       **How much of the knockdown's real effect is still wrong, once sampling noise is removed?** Even a
       perfect model shows some error, because a knockdown has only a few dozen cells. This metric
-      subtracts that noise and divides the error by how far the real knockdown is from the control cells.
-      0 = perfect; about 1 = no better than predicting "no change".
+      subtracts that noise, then divides the error summed over all knockdowns by how far the real
+      knockdowns are, in total, from the control cells. 0 = perfect; about 1 = no better than predicting
+      "no change".
 
       Precisely: Cell Eval 2 `expr_mse_unbiased_capped_norm` - the sum over knockdowns of the
-      bias-corrected squared error between predicted and real pseudobulk (the sampling variance of both
-      sides subtracted, the prediction's correction capped by the reference's), divided by the sum over
-      knockdowns of the bias-corrected squared distance between the real knockdown and the real control.
-      Each knockdown's own gene is left out of both.
+      bias-corrected squared error between predicted and real pseudobulk, averaged over genes (the sampling
+      noise of both sides subtracted; the prediction's correction capped by the real knockdown's and
+      limited by how much the predictions vary across knockdowns), divided by the sum over knockdowns of
+      the bias-corrected squared distance between the real knockdown and the real control, averaged over
+      genes. Each knockdown's own gene is left out of the squared distances but not of the noise estimates.
     formula: '\mathrm{NE} = \frac{\sum_p \widehat{\mathrm{SE}}^{\,\mathrm{capped}}_p}{\sum_p \widehat{D}_p}'
     notes: |
       Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
       runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds (leave-one-out
       control runs: seed 0 only). A ratio of sums over the knockdowns,
-      so there is no per-knockdown value. It can fall slightly below 0 or above 1 because both sums are
-      bias-corrected estimates. No Upper Bound.
+      so there is no per-knockdown value. It can fall slightly below 0 because both sums are bias-corrected
+      estimates; above 1 means that, summed over the knockdowns, the prediction is further from the real
+      knockdowns than the control cells are. No Upper Bound.
 
   # ------------------------------------------------------------------ DE (significant genes)
   - id: de_wilcoxon_overlap
@@ -290,10 +297,12 @@ metrics:
       real ones among them. 0 = none found, 1 = all found. This is the "DES" of the Virtual Cell Challenge.
 
       Precisely: Cell Eval 2 `de_wilcoxon_overlap` - Wilcoxon rank-sum test of each gene between the
-      knockdown's cells and the control cells, Benjamini–Hochberg correction within the knockdown,
-      significant = adjusted p < 0.05. With *m* real significant genes, the overlap is the share of them
-      among the top *m* predicted significant genes ranked by absolute log2 fold change; 0 when either
-      side has no significant gene.
+      knockdown's cells and the real control cells (for the predicted cells too), on counts per million,
+      for the genes with a mean above 5 counts per million in the control cells; Benjamini–Hochberg
+      correction within the knockdown, significant = adjusted p < 0.05. With *m* real significant genes,
+      the overlap is the share of them among the top *m* predicted significant genes ranked by absolute
+      log2 fold change; the knockdown's own gene counts; 0 when either side has no significant gene, and
+      such knockdowns count in the mean.
     formula: '\mathrm{overlap}_p = \frac{\lvert R_p \cap \operatorname{top}_{m}(\hat S_p) \rvert}{m},\qquad m = \lvert R_p \rvert'
     notes: |
       Single embeddings and fusions: seed 0 only (the significance tests are slow). Train Mean, Perturb Mean
@@ -317,8 +326,10 @@ metrics:
       down) as the real one. 0.5 = coin flip, 1 = always right.
 
       Precisely: Cell Eval 2 `de_wilcoxon_direction_match` - share of the real significant genes whose
-      predicted log2 fold change has the sign of the real log2 fold change; no value when the knockdown
-      has fewer than 10 real significant genes with a fold change.
+      predicted log2 fold change has the sign of the real log2 fold change (a predicted change of exactly
+      0 counts as wrong; a prediction that is constant across these genes scores 0); the knockdown's own
+      gene included; no value when the knockdown has fewer than 10 real significant genes with a fold
+      change.
     formula: '\mathrm{dir}_p = \frac{1}{\lvert R_p \rvert}\sum_{g \in R_p}\mathbf{1}\big[\operatorname{sign}\widehat{\mathrm{LFC}}_{pg} = \operatorname{sign}\mathrm{LFC}_{pg}\big]'
     notes: |
       Single embeddings and fusions: seed 0 only; Train Mean, Perturb Mean and control cells: 3 seeds.
@@ -373,10 +384,11 @@ metrics:
       0 to 1.
 
       Precisely: Cell Eval 2 `de_wilcoxon_direction_fidelity_yield_raw` = *k* / max(*n*, *N*), with *n*
-      the predicted significant genes that have a real direction, *k* those of them whose predicted sign
-      matches the real sign, and *N* the real significant genes; the knockdown's own gene excluded; no
-      value when both counts are 0. It equals the smaller of direction precision (*k*/*n*) and direction
-      recall (*k*/*N*).
+      the predicted significant genes that have a real direction (a non-zero real log2 fold change,
+      significant or not), *k* those of them whose predicted sign matches the real sign, and *N* the real
+      significant genes; the knockdown's own gene excluded; no value when both counts are 0. It equals the
+      smaller of direction precision (*k*/*n*) and *k*/*N*, which is not a recall: *k* also counts genes
+      that are not really significant.
     formula: '\mathrm{FY}_p = \frac{k_p}{\max(n_p,\ N_p)}'
     notes: |
       Single embeddings and fusions: seed 0 only; Train Mean, Perturb Mean and control cells: 3 seeds. Part of
@@ -397,8 +409,9 @@ metrics:
     definition: |
       **How far down its own ranking does the prediction stay right about the direction?** Take the genes
       that really change significantly, order them by how significant the *prediction* finds them, and
-      walk down the list. Reach is the share of the list covered before fewer than 90% of the genes so far
-      move in the right direction. 0 to 1.
+      walk down the list. Reach is the deepest point of the list, as a share of its length, at which at
+      least 90% of the genes so far move in the right direction (the share may dip below 90% and recover).
+      0 to 1.
 
       Precisely: Cell Eval 2 `de_wilcoxon_direction_reach_raw` - the longest prefix of the prediction's
       ranking of the real significant genes (by the prediction's adjusted p-value) whose sign purity is
@@ -449,14 +462,15 @@ metrics:
     ceiling: false
     definition: |
       **How much of the way from Train Mean to a perfect prediction does the model get on the Virtual Cell
-      Challenge's three metrics?** [[metric:de_wilcoxon_overlap]], [[metric:pds_l1]] and
-      [[metric:delta_mae]] are each rescaled so that [[model:train_mean]] = 0 and a perfect prediction = 1
-      (anything worse than Train Mean counts as 0), and the three are averaged.
+      Challenge's three metrics?** [[metric:de_wilcoxon_overlap]], [[metric:pds_l1]] and the MAE between
+      the predicted and real expression profiles (Cell Eval 2's `expr_mae`, equal to [[metric:delta_mae]]
+      here) are each rescaled so that [[model:train_mean]] = 0 and a perfect prediction = 1 (anything worse
+      than Train Mean counts as 0), and the three are averaged.
 
       Precisely: Cell Eval 2's cell-eval compatible scorer (`compat.score_agg_metrics`) on the members of
-      its `vcc` profile. Per cell line and seed, with *u* the model's mean and *b* Train Mean's mean over
-      the knockdowns, a higher-is-better metric scores (*u* − *b*)/(1 − *b*) and MAE scores 1 − *u*/*b*;
-      each is clipped at 0 and the three are averaged.
+      its `vcc` profile (`expr_mae`, `pds_l1`, `de_wilcoxon_overlap`). Per cell line and seed, with *u* the
+      model's mean and *b* Train Mean's mean over the knockdowns, a higher-is-better metric scores
+      (*u* − *b*)/(1 − *b*) and MAE scores 1 − *u*/*b*; each is clipped at 0 and the three are averaged.
     formula: '\mathrm{VCC} = \tfrac{1}{3}\big(s_{\mathrm{DE}} + s_{\mathrm{PDS}} + s_{\mathrm{MAE}}\big),\quad s = \max\!\Big(0, \tfrac{u-b}{1-b}\Big)\ \text{or}\ \max\!\Big(0, 1-\tfrac{u}{b}\Big)'
     notes: |
       Seed 0 only for single embeddings and fusions (it needs DE overlap and pds L1). Train Mean is 0 by
@@ -481,14 +495,15 @@ metrics:
       [[metric:de_wilcoxon_direction_fidelity_yield_raw]], [[metric:de_wilcoxon_direction_reach_raw]] and
       [[metric:de_wilcoxon_sig_jaccard]] - are each rescaled so that [[model:train_mean]] = 0 and a
       perfect prediction = 1, then averaged. Unlike the VCC score, a metric worse than Train Mean can
-      count below 0.
+      count below 0 (LFC nMAE down to −6); only the normalised error is kept between 0 and 1.
 
       Precisely: Cell Eval 2's `score_metrics` on the six scored members of its 2026 competition profile
-      (`competition_members()`), against Train Mean of the same line and seed: each member is scaled with
-      the library's own policy - (*u* − *b*)/(*a* − *b*) with *a* the perfect value; error metrics worse
-      than Train Mean get a Box-Cox penalty instead of being clipped; clamps per metric - then the members
-      are averaged. This is the average scaled score against Train Mean, not the challenge's
-      replicate-anchored competition score.
+      (`competition_members()`), against Train Mean of the same line and seed: each member is scaled as
+      (*u* − *b*)/(*a* − *b*) with *a* the perfect value (1 for pds cosine, direction fidelity yield,
+      direction reach and DE Jaccard; 0 for LFC nMAE and the normalised error), then the six are averaged.
+      The four bounded metrics are not clipped below 0; LFC nMAE is linear below 0 down to −6; the
+      normalised error is clipped to [0, 1]. No Box-Cox penalty acts on these six. This is the average
+      scaled score against Train Mean, not the challenge's replicate-anchored competition score.
     formula: '\mathrm{CE2} = \frac{1}{6}\sum_{m=1}^{6} s_m,\qquad s_m = \frac{u_m - b_m}{a_m - b_m}\ \ (a_m = \text{perfect value})'
     notes: |
       Seed 0 only for single embeddings (normalised error and the DE metrics exist for seed 0 only) and for
