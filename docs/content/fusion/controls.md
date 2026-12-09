@@ -5,8 +5,9 @@ with the linear head ([[model:fusion_attention_linear]]).
 - **Leave one embedding out** (9 runs each): the fusion without STRING, without DepMap, and so on. If the
   score drops, the left-out embedding was helping.
 - **Without HyenaDNA + gene2vec**: the two weakest embeddings removed together.
-- **DepMap without this line**: DepMap's columns for the screened cell line itself removed - does DepMap help
-  only because it contains knockout data from the same cells?
+- **DepMap without this line**: DepMap's columns for the screened cell line removed (for K562 also a
+  K562-derived line; for RPE1, five RPE1-derived clones) - does DepMap help only because it contains
+  knockout data from the same cells?
 - **+ MiniLM**: a tenth embedding (a general sentence model on the gene's text).
 - **+ random embedding** and **+ shuffled STRING**: capacity checks. Both add an input with no real
   information (shuffled STRING keeps STRING's structure but assigns it to the wrong genes). A fusion that

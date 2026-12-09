@@ -41,8 +41,11 @@ changes. Then compare across techniques with the same head.
   similarity or the network's fused vector).
 - **ridge**: a linear prediction of the shift in a PCA-50 expression space, applied to real control cells.
 - **linear**: the learned fusion's own last layer predicts the same kind of shift, applied the same way.
-- **mean-trained**: the head is fitted on each knockdown's pseudobulk log-ratio instead of on single cells,
-  chosen by its squared error, and the prediction is applied to control cells gene by gene.
+- **mean-trained**: the head (for attention pooling, the whole network) is fitted on each knockdown's
+  pseudobulk log-ratio (its mean expression over all its cells against the control cells') instead of on
+  its mean shift in the cell PCA space, with settings chosen by its squared error. The prediction scales
+  control cells gene by gene - also for the mean-trained kNN, which averages its neighbours' log-ratios and
+  so returns scaled control cells, not real cells.
 
 ## Caveats
 

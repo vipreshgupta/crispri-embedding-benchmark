@@ -5,12 +5,13 @@ identity. This test asks whether adding an **identity term** to the loss helps: 
 when each prediction is more similar to its own knockdown's real response than to the other knockdowns'
 responses.
 
-**What was changed.** The loss is the squared error plus λ times an InfoNCE term: each prediction, centred
-on the training mean, must be closer (cosine similarity) to its own real shift than to the shifts of the
-other training knockdowns, with temperature 0.1. The weight λ is 0.5 or 2, chosen by the inner
-cross-validation together with dropout; weight decay is fixed at 10⁻⁴. Everything else - embeddings, network,
-splits, selection - is unchanged, and both the linear and the kNN head were run, on [[line:k562]] only,
-for all 3 seeds.
+**What was changed.** The loss is the squared error plus λ times an InfoNCE term: each prediction must be
+closer (cosine similarity, with predictions and real shifts both centred on the training knockdowns' mean
+shift) to its own real shift than to the shifts of the other training knockdowns, with temperature 0.1.
+The weight λ is 0.5 or 2, chosen by the inner cross-validation together with dropout; weight decay is
+fixed at 10⁻⁴, and early stopping uses the combined loss. Everything else - embeddings, network, splits,
+selection - is unchanged, and both the linear and the kNN head were run, on [[line:k562]] only, for all 3
+seeds.
 
 **Result: the identity term did not help.** It made the linear head worse on every metric, including
 identity, and left the kNN version about where it was: identity unchanged within seed noise, a small

@@ -26,10 +26,11 @@ settings chosen by the inner cross-validation.
 - **A hypothesis for the linear head.** The linear heads that shift control cells all reach about 0.61 to 0.63
   on pds, whether trained on cells or on pseudobulks (attention pooling:
   {{v:fusion_attention_linear:pds_cosine:all}} and {{v:fusion_attention_mean_linear:pds_cosine:all}}).
-  The cell-trained versions (a PCA-50 shift per cell) also
-  lose the pattern: their [[metric:delta_pearson]] ({{v:fusion_attention_linear:delta_pearson:all}}) is
-  below Train Mean's ({{v:train_mean:delta_pearson:all}}). Training the same network on pseudobulk
-  log-ratios ([[model:fusion_attention_mean_linear]]) restores the pattern
+  The cell-trained versions (one PCA-50 shift per knockdown, applied as the same gene-by-gene factor to
+  every emitted control cell) also lose the pattern: their [[metric:delta_pearson]]
+  ({{v:fusion_attention_linear:delta_pearson:all}}) is below Train Mean's
+  ({{v:train_mean:delta_pearson:all}}). Training the same network on pseudobulk log-ratios
+  ([[model:fusion_attention_mean_linear]]) restores the pattern
   ({{v:fusion_attention_mean_linear:delta_pearson:all}}) and gives the lowest error on the site
   ([[metric:pooled_r2]] {{v:fusion_attention_mean_linear:pooled_r2:all}}), but not identity. Of this network's heads, only the kNN head reaches
   STRING-level identity. Why these heads stop there is not yet tested.
