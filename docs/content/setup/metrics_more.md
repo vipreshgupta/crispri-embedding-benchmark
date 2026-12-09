@@ -4,8 +4,9 @@ several metrics into one score. Click a card, or any metric name on the site, fo
 ## The building block: the change
 
 Almost every metric starts from the **change**: for each gene, the knockdown's pseudobulk (its cells pooled
-into one profile) minus the control pseudobulk. It is computed once from the real cells and once from the
-predicted cells. A toy example with three genes:
+into one profile) minus the pseudobulk of the real control cells. It is computed once from the real cells
+and once from the predicted cells, with the same real control for both. (The DE metrics instead test the
+cells themselves; see question 4.) A toy example with three genes:
 
 | Gene | Real change | Predicted change |
 |---|---|---|
@@ -30,31 +31,37 @@ genes, between the predicted and the real change (1 = same pattern, 0 = unrelate
 the mean squared and absolute differences (in the toy example: MSE = (0² + 1.5² + 0.3²)/3 = 0.78 and
 MAE = (0 + 1.5 + 0.3)/3 = 0.60). Their size depends on the cell line, so [[metric:pooled_r2]] puts the
 squared error on a fixed scale: 0 = as good as [[model:train_mean]], 1 = no error.
-[[metric:normalised_error]] first removes the error that comes from having only a few dozen cells, then
-divides by the knockdown's real distance from the control (0 = perfect, about 1 = no better than
-predicting "no change").
+[[metric:normalised_error]] first removes the error that comes from having only a few dozen cells (the
+sampling noise of both pseudobulks), then divides the error summed over all knockdowns by their summed real
+distance from the control (0 = perfect, about 1 = no better than predicting "no change").
 
-**4. Significant genes - are the right genes called, in the right direction?** For every gene, a Wilcoxon
-test compares the knockdown's cells with the control cells; p-values are corrected for testing thousands of
-genes (Benjamini–Hochberg) and genes with adjusted p below 0.05 count as significantly changed (**DE**).
-This is done for the real and for the predicted cells.
+**4. Significant genes - are the right genes called, in the right direction?** For every gene expressed in
+the control cells (mean above 5 counts per million), a Wilcoxon test compares the knockdown's cells with
+the control cells, on counts per million; p-values are corrected for testing thousands of genes
+(Benjamini–Hochberg, within each knockdown) and genes with adjusted p below 0.05 count as significantly
+changed (**DE**). This is done for the real and for the predicted cells, both against the same real
+control cells.
 
-- [[metric:de_wilcoxon_overlap]]: did the prediction name the same genes?
+- [[metric:de_wilcoxon_overlap]]: do the prediction's top significant genes (as many as really change,
+  ranked by fold change) include the real ones?
 - [[metric:de_wilcoxon_direction_match]]: do the truly changed genes move the right way? (0.5 = coin flip)
 - [[metric:de_wilcoxon_lfc_nmae]]: on those genes, how wrong is the size of the change? (1 = as wrong as
   predicting no change)
 - [[metric:de_wilcoxon_direction_fidelity_yield_raw]]: right genes, right direction, right number.
-- [[metric:de_wilcoxon_direction_reach_raw]]: how far down its ranking the prediction stays at least 90%
-  right about the direction.
+- [[metric:de_wilcoxon_direction_reach_raw]]: the deepest point in the prediction's ranking of the real DE
+  genes at which at least 90% of the genes so far go the right way.
 - [[metric:de_wilcoxon_sig_jaccard]]: overlap of the two lists of significant genes.
 
 ## Combined scores
 
-[[metric:vcc_score]] is the Virtual Cell Challenge's score: DE overlap, [[metric:pds_l1]] and
-[[metric:delta_mae]], each rescaled so that Train Mean = 0 and a perfect prediction = 1, then averaged.
-[[metric:ce2_score]] does the same with Cell Eval 2's newer set of six metrics. Both are computed with Cell
-Eval 2's own scoring functions against Train Mean of the same line and seed. More on the
-[[page:single/vcc|VCC & Cell Eval 2 scores]] page.
+[[metric:vcc_score]] applies the Virtual Cell Challenge's scoring formula to its three metrics: DE overlap,
+[[metric:pds_l1]] and the MAE (which equals [[metric:delta_mae]] here), each rescaled so that Train Mean = 0
+and a perfect prediction = 1, values below 0 set to 0, then averaged. Its values are not the challenge's
+own scores, which used the older cell-eval conventions. [[metric:ce2_score]] does the same
+with Cell Eval 2's newer set of six metrics, but five of them are not cut at 0 (LFC nMAE stops at −6) and
+the normalised error is kept between 0 and 1. Both are computed with Cell Eval 2's own scoring functions
+against Train Mean of the same line and seed. More on the [[page:single/vcc|VCC & Cell Eval 2 scores]]
+page.
 
 ## Reading them together
 

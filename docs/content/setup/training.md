@@ -19,14 +19,18 @@ a cell does not express stay at zero. The ridge strength α is chosen from 0.1, 
 
 For each embedding and outer fold, the inner cross-validation ([[page:setup/splits|Splits]]) tries every
 combination of head, *k* or α, preprocessing (L2 normalisation, z-score, PCA to 50 dimensions) and model
-variant. The combination whose predicted cells have the lowest **energy distance** to the real cells of
-the inner-validation knockdowns is used for the outer fold.
+variant, and scores its predicted cells by their **energy distance** to the real cells of the
+inner-validation knockdowns. The choice has two steps: within each variant, the head, parameter and
+preprocessing with the lowest energy on the knockdowns the variant covers; then the variant with the
+lowest energy when Train Mean's energy is counted for the knockdowns it does not cover. The winner is used
+for the outer fold.
 
-**kNN wins almost everywhere: 841 of the 864 fold choices of the single embeddings (97%).** Genes that
-are close in a useful embedding tend to have similar knockdown responses, and the kNN head uses that
-directly: its predicted cells are real cells of the most similar training knockdowns. The exception is
-DepMap, which mostly picks ridge in [[line:k562]] (both versions) and [[line:jurkat]]
-([[model:depmap_1178]], 6 of 9 folds).
+**kNN wins almost everywhere: 841 of the 864 fold choices (97%).** Without the random embeddings,
+control-cell PCA and Best single, which always chose kNN, it is 661 of 684. Genes that are close in a
+useful embedding tend to have similar knockdown responses, and the kNN head uses that directly: its
+predicted cells are real cells of the most similar training knockdowns. All 23 ridge choices are DepMap:
+both versions in [[line:k562]] ([[model:depmap_1178]] 9 of 9 folds, [[model:depmap_205]] 8 of 9) and
+[[model:depmap_1178]] in [[line:jurkat]] (6 of 9).
 
 ## Best single (chosen per fold)
 

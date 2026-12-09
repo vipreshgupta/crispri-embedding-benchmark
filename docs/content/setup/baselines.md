@@ -4,13 +4,14 @@ chart) for all four lines.
 
 ## Baselines - no information about the gene
 
-- [[model:train_mean]] - **the main reference.** For a test knockdown with *n* real cells, each predicted
-  cell is a real cell of a randomly chosen training knockdown. In effect it predicts the average knockdown,
+- [[model:train_mean]] - **the main reference.** For a test knockdown with *n* evaluation cells (at most
+  50), each predicted cell is a real cell of a randomly chosen training knockdown. In effect it predicts the average knockdown,
   the same for every test gene. Its random draws are shared with every model (the same seed and gene give
   the same draws), so comparisons with it are paired. [[metric:pooled_r2]] and the combined scores are 0
   for Train Mean by definition.
-- [[model:perturb_mean]] - real cells drawn from all training knockdowns' cells pooled together, so
-  knockdowns with many cells count more.
+- [[model:perturb_mean]] - real cells drawn from all training knockdowns' evaluation cells pooled
+  together. Most knockdowns have exactly 50 of these (in [[line:k562]] 1,256 of 1,383), so only those with
+  fewer (30 to 49) count slightly less.
 - [[model:control_cells]] - unperturbed cells: a prediction of "no change".
 - [[model:random_embedding]] - a random 128-dimensional embedding with the same heads and settings search
   as the real embeddings (mean of three random draws). It shows what the heads achieve with an embedding
@@ -39,19 +40,25 @@ A knockdown has only a few dozen cells, so even a perfect model could not reprod
 exactly: a second batch of real cells would not match the first either. Cell Eval 2's data ceiling
 measures this from the real data alone:
 
-1. each knockdown's real cells, and the control cells, are split at random into two halves;
+1. each knockdown's evaluation cells (at most 50) and the 4,000 control cells are split at random into two
+   halves (at most 25 and 2,000 cells);
 2. one half is scored as if it were the "prediction" of the other, with the benchmark's metrics and
    settings (each half against its own half of the control cells);
-3. because each half has only half the cells, the score is corrected to full depth with the
-   Spearman-Brown formula, r' = 2r / (1 + r).
+3. because each half has only half the cells, the mean score over the knockdowns is corrected to full
+   depth with the Spearman-Brown formula, r' = 2r / (1 + r) (only when r > 0).
 
 Caveats:
 
 - It is an **estimate, not a proof**: it comes from random half-splits (three here, one per seed), and a
   model that removes noise better than half of the real data could in principle score above it.
-- It is defined only for the metrics where Cell Eval 2 has validated the correction: [[metric:pds_cosine]],
-  [[metric:pds_l1]], [[metric:pds_l2]], [[metric:delta_pearson]], [[metric:de_wilcoxon_overlap]] and
+- It is defined only for the six metrics whose Cell Eval 2 implementation was checked against the original
+  cell-eval metrics on which the correction was validated (under cell-eval's older conventions; it is
+  applied to the current ones on the same empirical footing): [[metric:pds_cosine]], [[metric:pds_l1]],
+  [[metric:pds_l2]], [[metric:delta_pearson]], [[metric:de_wilcoxon_overlap]] and
   [[metric:de_wilcoxon_direction_match]]. Other metrics show no Upper Bound (grey cells).
+- For [[metric:de_wilcoxon_direction_match]] it averages over fewer knockdowns than the models: the metric
+  needs at least 10 significant genes, which fewer knockdowns reach at half depth (seed 0, [[line:hepg2]]:
+  602 of 1,340, against 825 for the models), and these respond more strongly.
 - "Gap closed" bars place a model between Train Mean (0) and the Upper Bound (1).
 
 For pds cosine the Upper Bound is {{v:upper_bound:pds_cosine:all}} (all lines), against

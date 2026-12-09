@@ -1,8 +1,8 @@
 ## The question
 
-In a CRISPRi Perturb-seq screen, each cell receives a guide RNA that switches down (knocks down) one gene,
-and the whole transcriptome of the cell is then measured. Comparing a knockdown's cells with unperturbed
-control cells shows which genes respond and how strongly.
+In a CRISPRi Perturb-seq screen, each cell receives guide RNAs (in these screens a pair against the same
+gene) that switch down (knock down) one gene, and the whole transcriptome of the cell is then measured.
+Comparing a knockdown's cells with unperturbed control cells shows which genes respond and how strongly.
 
 The task here: **predict the cells of a knockdown that no model has seen, in a cell line whose other
 knockdowns have been seen** (setting S2 on the [[page:overview/roadmap|Roadmap]]). The only information
@@ -16,7 +16,8 @@ text, fitness screens or the gene's sequence.
    - **kNN** finds the training knockdowns whose genes are most similar in the embedding and returns real
      cells drawn from them;
    - **ridge** predicts the knockdown's shift in expression and applies it to real control cells.
-3. The output is a set of single cells - as many as the real knockdown has - not one average profile.
+3. The output is a set of single cells - as many as the real knockdown's evaluation cells (at most 50) -
+   not one average profile.
 
 All settings (head, number of neighbours or ridge strength, preprocessing of the embedding) are chosen
 inside the training knockdowns only; see [[page:setup/splits|Splits]] and

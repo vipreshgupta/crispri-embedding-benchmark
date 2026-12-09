@@ -4,9 +4,10 @@ The knockdowns of a cell line are shuffled and cut into **3 outer folds**. Each 
 while the other two folds are the training set. So every knockdown is predicted exactly once, by a model
 that never saw it - not its cells, and not any choice made with them.
 
-This is repeated with **3 random seeds** (0, 1, 2), each giving a different split. The "± SD" next to
-every number is the spread over these three seeds; it shows how much a result depends on which knockdowns
-happened to be in which fold.
+This is repeated with **3 random seeds** (0, 1, 2), each giving a different split. The "± SD" next to a
+number is the spread over these three seeds; it shows how much a result depends on which knockdowns
+happened to be in which fold. A few metrics exist for seed 0 only (for example the DE metrics); their
+values have no ±.
 
 ## Settings are chosen inside the training set
 
