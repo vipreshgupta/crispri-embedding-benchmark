@@ -1,3 +1,25 @@
+## 9 Dec 2026 - SNF corrected, exact details
+
+- **SNF corrected and rerun.** The first SNF runs skipped the renormalisation after each step and
+  collapsed to a single pattern. SNF now uses the paper's affinity and then the steps of the authors'
+  reference code (SNFtool 2.3); all 24 SNF runs (4 lines × 2 heads × 3 split seeds) were rerun, and both
+  SNF fusions are back in the matrices and rankings ([[model:fusion_snf_knn]]:
+  {{v:fusion_snf_knn:pds_cosine:all}} on [[metric:pds_cosine]]). The fusion code now checks every early and
+  middle fusion for a collapsed similarity before it is used; the SNF reruns went through this check.
+- **Alignment with embpy's own functions**: Procrustes similarity and held-out CCA now come from embpy
+  (`procrustes_similarity`, `cca_sharing`); the values are unchanged.
+- **Texts checked against the code.** More than 100 statements were corrected or made exact, among them:
+  1,537 genes are the overlap of the four gene panels (all four screens measure the same 6,642 genes); the
+  Cell Eval 2 score applies no Box-Cox penalty; the DepMap values are gene effects z-scored per cell line;
+  the shift heads scale control cells gene by gene; the networks' epochs come from early stopping; and
+  every page now says which metrics exist for which seeds.
+- **How it is computed** ([[page:reference/computation|new page]]): every step from the cells to the
+  scores - observed response, preprocessing, splits, embeddings, heads, selection, every score, the
+  Upper Bound, fusion, statistics and alignment - with the exact values, formulas and rules of the code.
+  Each step is closed until clicked; the same details sit, closed, on the Setup, Fusion and Alignment pages.
+- **Hover zoom**: the heatmaps and the benchmark matrix enlarge the hovered cell and highlight its row and
+  column; the UMAP explorer has a magnifier (Off / 2x / 3x / 5x).
+
 ## 8 Dec 2026 - review update
 
 - **Bottom line and Start-here path** on the [[page:overview/summary|Summary]], and a new
