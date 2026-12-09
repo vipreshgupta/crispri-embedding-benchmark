@@ -62,7 +62,8 @@ alignment analysis - are set in `build/paths.local.yaml` (not part of the reposi
   (`score.score_metrics` on `competition.competition_members()`), both on aggregates from
   `run.aggregate_metrics_wide`.
 - **embpy**: the alignment measures `embpy.tl.mutual_knn`, `embpy.tl.tsi`, `embpy.tl.qsi` and
-  `embpy.tl.linear_cka` (module `embpy.tl.alignment`); `embpy.tl.compute_umap` and
+  `embpy.tl.linear_cka` (module `embpy.tl.alignment`), and `procrustes_similarity` and `cca_sharing` from
+  embpy's branch `feat/alignment-sharing` (not yet merged into main); `embpy.tl.compute_umap` and
   `embpy.tl.nearest_neighbors_table` for the UMAP explorer; the split scheme of `embpy.tl.benchmark`.
 - **The lab's benchmark code** (`embpy_repro`): the prediction pipeline, the fusion methods
   (`embpy_repro.genetic.fusion`: `views.build_viewset` for the embedding preprocessing, `fusers` for the

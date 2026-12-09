@@ -251,10 +251,12 @@ STRING), all fitted on these knockdowns. Measures, with cosine distance where a 
 shared neighbours (`embpy.tl.mutual_knn`, *k* = 10, chance 10/(*n* − 1)); TSI (`embpy.tl.tsi`, exact,
 every gene as anchor); QSI (`embpy.tl.qsi`, 20,000 sampled pairs of gene pairs, seed 0); linear CKA
 (`embpy.tl.linear_cka`) - all through `embpy_repro.analysis.unsupervised.compare_embeddings`; Procrustes
-similarity (sum of the singular values of X̃ᵀỸ for centred, unit-Frobenius-norm tables); held-out CCA (mean
-of the top 10 canonical correlations on one random half of the genes, fitted on the other, both ways,
-covariance ridge 0.1 × the mean eigenvalue). Embedding versus embedding: the same measures on the 1,674
-genes with all nine views (the four screens together), each with a shuffled-gene null. Real data only.
+similarity (embpy's `procrustes_similarity`: sum of the singular values of X̃ᵀỸ for centred,
+unit-Frobenius-norm tables); held-out CCA (embpy's `cca_sharing`: mean of the top 10 canonical correlations
+on one random half of the genes, fitted on the other, both ways, covariance ridge 0.1 × the mean
+eigenvalue). These two come from embpy's branch `feat/alignment-sharing`. Embedding versus embedding: the
+same measures on the 1,674 genes with all nine views (the four screens together), each with a shuffled-gene
+null. Real data only.
 
 **UMAP and neighbours.** `embpy.tl.compute_umap` on the L2-normalised rows of each space (15 neighbours);
 `embpy.tl.nearest_neighbors_table` with cosine distance and 10 neighbours; response groups by k-means

@@ -8,9 +8,11 @@ Reads the two tables of the alignment analysis from ``alignment_dir`` (build/pat
 * ``alignment_views.csv`` (metric, a, b, value, null, n): every pair of the nine embeddings on the genes
   that have all nine, each with a shuffled-gene null.
 
-The analysis used embpy's alignment measures (``embpy.tl.alignment``: TSI, QSI, linear CKA and mutual kNN,
-through ``embpy_repro.analysis.unsupervised.compare_embeddings``) and two NumPy measures (Procrustes
-similarity, held-out CCA); ``ANALYSIS`` and ``method()`` below document every setting. This module renames
+The analysis used embpy's alignment measures (``embpy.tl.alignment``): TSI, QSI, linear CKA and mutual kNN
+from embpy main, through ``embpy_repro.analysis.unsupervised.compare_embeddings``, and Procrustes similarity
+and held-out CCA (``procrustes_similarity``, ``cca_sharing``) from embpy's branch feat/alignment-sharing,
+which give the same values as the earlier NumPy versions (largest difference 4e-14 on the real tables).
+``ANALYSIS`` and ``method()`` below document every setting. This module renames
 the spaces to site ids, adds the chance level of every measure and writes the JSON described in
 DEVELOPER.md ("alignment.json"). It also checks the shared-neighbour values against the neighbour lists
 of docs/data/spaces/<line>.json (written independently by build/sources/spaces.py) when those exist.
@@ -199,8 +201,9 @@ def method(cfg: dict, n_genes: dict[str, int], n_pairs: int, metrics: list[str])
         "qsi_samples": a["qsi_samples"],
         "preprocess": pre,
         "pseudocount": pc,
-        "software": "embpy.tl.alignment (TSI, QSI, linear CKA, mutual kNN) through "
-                    "embpy_repro.analysis.unsupervised.compare_embeddings; Procrustes and held-out CCA in NumPy.",
+        "software": "embpy.tl.alignment: TSI, QSI, linear CKA and mutual kNN (embpy main, through "
+                    "embpy_repro.analysis.unsupervised.compare_embeddings); Procrustes similarity and held-out "
+                    "CCA (procrustes_similarity and cca_sharing, embpy branch feat/alignment-sharing).",
     }
 
 
