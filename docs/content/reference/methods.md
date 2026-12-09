@@ -4,20 +4,24 @@ versions are on the [[page:setup/task|Setup]] pages; terms are in the [[page:ref
 ## 1. Data
 
 **Screens.** The Replogle–Nadig genome-scale CRISPRi Perturb-seq screens of essential genes in four human
-cell lines: [[line:k562]], [[line:rpe1]], [[line:hepg2]] and [[line:jurkat]]. Each cell carries one guide
-RNA; cells with non-targeting guides are the control cells.
+cell lines: [[line:k562]], [[line:rpe1]], [[line:hepg2]] and [[line:jurkat]]. Each cell carries one
+dual-guide construct (two guide RNAs against the same gene); a knockdown pools all guide pairs of its gene
+(15 to 38 knockdowns per line have more than one pair). Cells with non-targeting guides are the control
+cells.
 
 **Cells.** Per line, up to 50 cells per knockdown and 4,000 control cells are kept as evaluation cells (a
 seeded random subsample). A knockdown needs at least 20 cells; every benchmarked knockdown has at least 30.
 K562 has 1,383 benchmarked knockdowns; the other lines are on the [[page:setup/data|Data]] page.
 
-**Genes.** The gene panel of a line is its 2,000 most highly variable genes (Seurat method) plus every
-knocked-down gene measured in the screen, about 3,000 genes per line (union of the four panels: 4,579
-genes; measured in all four: 1,537). Knockdowns by number of lines they appear in: 638 in four, 710 in
-three, 402 in two, 273 in one.
+**Genes.** All four screens measure the same 6,642 genes. The gene panel of a line is its 2,000 most highly
+variable genes (Seurat method) plus every knocked-down gene measured in the screen, about 3,000 genes per
+line (union of the four panels: 4,579 genes; in all four panels: 1,537). Knockdowns by number of lines
+they appear in: 638 in four, 710 in three, 402 in two, 273 in one.
 
-**Expression.** The models work on log1p(CP10k): each cell's counts scaled to 10,000 in total, then
-log(1 + x). Cell Eval 2 receives counts (the real cells' counts; for the shift heads, the emitted counts).
+**Expression.** The source, the Arc Institute's combined file of the four screens, stores log-normalised
+values; integer counts are recovered from them. The models work on log1p(CP10k): each cell's counts scaled
+to 10,000 in total over the 6,642 genes, then log(1 + x). Cell Eval 2 receives counts (the real cells'
+counts; for the shift heads, the emitted counts) and normalises them itself, over the panel genes.
 
 ## 2. Task
 
@@ -32,17 +36,20 @@ real evaluation cells, every model outputs *n* predicted cells.
   once per seed. Identity groups join knockdowns naming the same gene (resolved through Ensembl gene
   ids); in these screens every knockdown is its own group.
 - **Inner folds.** Inside each outer training set, 3 inner folds made the same way choose every setting.
-- **Common random numbers.** Every random draw (which training knockdown, neighbour, cell or control cell)
-  comes from one generator per knockdown and seed, shared by all models and embeddings.
+- **Common random numbers.** Every draw for a predicted cell (which training knockdown, neighbour, cell or
+  control cell) comes from one generator per knockdown and seed, shared by all models and embeddings. The
+  control cell paired with each training cell (ridge head, learned fusions) is drawn once per line.
 
 ## 4. Single-embedding prediction
 
 **Embeddings.** Twenty embeddings in five groups (network, text, fitness, other gene priors, sequence; see
 [[page:setup/embeddings|The 20 embeddings]]). Variants - the pooling of language models (CLS, mean, max,
-min, last), the protein isoform (canonical or the mean of all isoforms) and the DNA region (full locus,
-exons, introns) - are chosen per outer fold by the inner cross-validation, together with the
-post-processing: all eight combinations of L2 normalisation (or not), z-scoring (or not) and PCA to 50
-dimensions (or not), fitted on the outer training knockdowns.
+min, last; HyenaDNA has no CLS token), the protein isoform (canonical or the mean of all isoforms) and the
+DNA region (full locus, exons, introns) - are chosen per outer fold by the inner cross-validation, as is
+the post-processing: all eight combinations of L2 normalisation (or not), z-scoring (or not) and PCA to 50
+dimensions (or not), fitted on the outer training knockdowns that have a vector (also inside the inner
+cross-validation, which therefore sees the inner-validation knockdowns' vectors, never their responses).
+The choice has two stages (see Selection).
 
 **Coverage.** A knockdown whose gene has no vector in an embedding is predicted by Train Mean (flagged as a
 fallback), so every set is scored on every knockdown.
@@ -62,11 +69,19 @@ their counts scaled gene by gene by exp(shift · Pᵀ), so genes a cell does not
 from the other two. Its predicted cells are compared with the real cells of each inner-validation
 knockdown by the energy distance in the inner fold's PCA space,
 
-$$E(X, Y) = 2\,\mathbb{E}\lVert X - Y \rVert - \mathbb{E}\lVert X - X' \rVert - \mathbb{E}\lVert Y - Y' \rVert,$$
+$$E(X, Y) = 2\,\mathbb{E}\lVert X - Y \rVert - \mathbb{E}\lVert X - X' \rVert - \mathbb{E}\lVert Y - Y' \rVert.$$
 
-averaged over the inner-validation knockdowns; the lowest wins. The ridge candidates are scored on the
-cells they emit. kNN was chosen in 841 of the 864 fold choices of the single embeddings (97%); the
-exception is DepMap, which mostly picks ridge in K562 and Jurkat.
+The choice has two stages: within each variant, the head, *k* or α and post-processing with the lowest
+mean energy over the inner-validation knockdowns the variant covers win; then, across variants, the one
+with the lowest coverage-adjusted energy (defined under Best single below). The ridge candidates are scored
+on the cells they emit. The published selection was moved to this scoring from an earlier one (control
+cells plus the shift, in PCA space) by rescoring only the fold choices where the earlier scoring had picked
+ridge; where it had picked kNN, kNN was kept, because an earlier check over 52 folds had found emitted
+ridge never scoring better than the best additively scored ridge (the check was not repeated for every
+fold). kNN was chosen in 841 of the 864 fold choices (97%; 661 of 684 without the
+random embeddings, control-cell PCA and Best single, which always chose kNN). All 23 ridge choices are
+DepMap: both versions in K562 (DepMap 1,178 in 9 of 9 folds, DepMap 205 in 8) and DepMap 1,178 in Jurkat
+(6 of 9).
 
 **Best single.** In each outer fold, among all single embedding sets (every model and variant; the random
 embeddings and control-cell PCA excluded), the one with the lowest coverage-adjusted inner energy - the
@@ -77,9 +92,9 @@ version) in most RPE1 folds, where STRING functional alone scores higher.
 
 ## 5. Baselines
 
-- **Train Mean**: for a test knockdown with *n* real cells, each predicted cell is a real cell of a
-  training knockdown chosen uniformly at random.
-- **Perturb Mean**: real cells drawn uniformly from all training knockdowns' cells pooled.
+- **Train Mean**: for a test knockdown with *n* evaluation cells (at most 50), each predicted cell is a
+  real cell of a training knockdown chosen uniformly at random.
+- **Perturb Mean**: real cells drawn uniformly from all training knockdowns' evaluation cells pooled.
 - **Control cells**: real control cells (a prediction of no change).
 - **Random embedding**: a Gaussian random 128-dimensional embedding with the same heads and selection; three
   independent draws, averaged per split seed.
@@ -88,9 +103,10 @@ version) in most RPE1 folds, where STRING functional alone scores higher.
 
 **Cell Eval 2** version 0.22.0 with its default (v2) configuration: count input (fractional counts allowed
 for the emitted cells), the real control cells as the reference for both the real and the predicted change,
-and pseudobulks built from the summed counts of each group, scaled to 50,000 and log-transformed. Per split
-seed, the predictions of the three test folds are assembled - every knockdown of the line once - and scored
-in one run against all real cells of the line.
+and pseudobulks built from the summed counts of each group, scaled to 50,000 over the panel genes and
+log-transformed. Per split seed, the predictions of the three test folds are assembled - every knockdown of
+the line once - and scored in one run against the line's real evaluation cells (at most 50 per knockdown,
+and the 4,000 control cells).
 
 **Metrics** (definitions on [[page:setup/metrics|Metrics]] and in each metric's details):
 
@@ -101,9 +117,13 @@ in one run against all real cells of the line.
 $$\mathrm{pds}_p = 1 - \frac{r_p}{N - 1};$$
 
 - delta Pearson, delta MSE, delta MAE over the gene panel;
-- DE metrics: Wilcoxon rank-sum test of each gene between the group's cells and the control cells,
-  Benjamini–Hochberg within each knockdown, significant at adjusted p < 0.05, genes ranked by absolute log2
-  fold change: DE overlap, DE direction, LFC nMAE, direction fidelity yield, direction reach, DE Jaccard;
+- DE metrics: a two-sided Wilcoxon rank-sum test of each gene between the group's cells and the real
+  control cells (for the predicted cells too), on per-cell counts per million, only for genes with a mean
+  above 5 counts per million in the control cells; Benjamini–Hochberg within each knockdown, significant at
+  adjusted p < 0.05; log2 fold change of the mean counts per million. Metrics: DE overlap (predicted genes
+  ranked by absolute log2 fold change), DE direction, LFC nMAE, direction fidelity yield, direction reach
+  (predicted genes ranked by significance, then adjusted p), DE Jaccard; the knockdown's own gene is left
+  out of LFC nMAE, DE Jaccard, fidelity yield and reach, not out of DE overlap and DE direction;
 - normalised error = Σ bias-corrected capped squared error / Σ bias-corrected distance of the real
   knockdown from the control (Cell Eval 2's `expr_mse_unbiased_capped_norm`);
 - pooled R² (ours, after Cole et al.), per outer fold *f*:
@@ -133,66 +153,89 @@ mean ± SD over seeds.
 Cell Eval 2's data ceiling (`cell_eval2.ceiling.compute_ceiling`) with the benchmark's metric settings,
 computed from the real data alone. Each knockdown's evaluation cells and the control cells are split at
 random into two disjoint halves of ⌊*n*/2⌋ cells; one half is scored as the prediction of the other, each
-half against its own half of the control cells; each metric's mean *r* is corrected from half to full depth
-by Spearman-Brown,
+half against its own half of the control cells; each metric's mean *r* over the knockdowns is corrected
+from half to full depth by Spearman-Brown,
 
 $$r' = \frac{2r}{1 + r}\quad (r > 0).$$
 
-Three random half-splits (seeds 0, 1, 2) give the "seeds" of the Upper Bound. The correction is defined only
-for the metrics Cell Eval 2 verified it for; of the metrics here: pds cosine, L1 and L2, delta Pearson, DE
-overlap and DE direction. It is an empirical estimate, not a proven bound: a model that removes noise better
-than half of the real data could score above it.
+Three random half-splits (seeds 0, 1, 2) give the "seeds" of the Upper Bound. Cell Eval 2 applies the
+correction only to the metrics whose implementation it checked against the original cell-eval metrics on
+which the correction was validated (under cell-eval's older conventions; it is applied to the current ones
+on the same empirical footing); of the metrics here: pds cosine, L1 and L2, delta Pearson, DE overlap and
+DE direction. It is an empirical estimate, not a proven bound: a model that removes noise better than half
+of the real data could score above it. For DE direction it averages over fewer knockdowns than the models:
+the metric needs at least 10 significant genes, which fewer knockdowns reach at half depth (seed 0: 570 of
+1,383 in K562 and 602 of 1,340 in HepG2, against 825 of 1,340 for the HepG2 models), and these respond
+more strongly.
 
 ## 8. Fusion
 
 **Views.** Nine embeddings with one fixed variant each: STRING functional, DepMap (1,178 lines), GenePT
 scaled, PoPS, WikiCrow, Omics, ESM2 650M (canonical isoform, mean pooling), gene2vec and HyenaDNA (full
 locus, mean pooling). Each is z-scored and reduced to 50 dimensions by PCA fitted on the training genes of
-each fit (inner or outer), then scaled to the same mean squared norm. Missing views are masked: never
-filled in, excluded from softmaxes and means.
+each fit (inner or outer) that have the view, then scaled to the same mean squared norm. A missing view is
+handled per technique: left out of softmaxes and means (attention, gated fusion, DeepSets, Procrustes,
+GCCA, the kNN similarity of the kernel average and MKL; late fusions renormalise their weights), masked by
+padding (transformer), set to zeros plus a missing flag (concatenation, concatenation + linear head),
+counted as zero rows in the kernel-ridge kernels of the kernel average and MKL, and in SNF replaced by the
+mean affinity of the views both genes share.
 
 **Techniques.**
 
 - *Early* - concatenation: the nine views side by side with a missing flag per view, PCA to 50 on the
   training genes.
-- *Middle* - generalised CCA (MAXVAR): shared directions *G* maximising Σᵥ ‖Pᵥ G‖², with the ridge hat
-  matrix Pᵥ = Xᵥ(XᵥᵀXᵥ + λI)⁻¹Xᵥᵀ, λ = reg × trace / dimension, reg ∈ {0.1, 1}, 50 dimensions, each gene the
-  mean of its views' projections; Procrustes: every view rotated onto STRING with R = UVᵀ (orthogonal
-  Procrustes on the training genes that have both), then averaged; kernel average of the views' cosine
-  similarities; SNF (similarity network fusion, Wang et al. 2014, following the SNFtool 2.3 reference
-  code: per view the scaled exponential affinity with 20 neighbours and μ = 0.5, each status matrix
-  normalised to rows of ½ off the diagonal and ½ on it, 20 iterations of
-  Pᵥ ← Sᵥ (mean of the other views' P) Sᵥᵀ with Sᵥ the row-normalised 20-nearest-neighbour graph,
-  renormalised and symmetrised after every iteration, then averaged and normalised once more; the kNN head
-  uses this similarity, kernel ridge a positive semi-definite version of it, made by a constant shift of
-  the diagonal (Roth et al. 2003) - corrected and rerun on 9 Dec 2026, the first runs skipped the
-  per-iteration renormalisation and had collapsed); MKL: a kernel average weighted
-  by each view's centred kernel-target alignment with the training responses (alignment, squared alignment
-  or uniform weights, chosen by the inner cross-validation).
-- *Late* - average of the single-view predictions, or stacking with non-negative weights fitted by
-  non-negative least squares on out-of-fold predictions of the training genes.
+- *Middle* - generalised CCA (MAXVAR), fitted on the training genes that have all nine views: shared
+  directions *G* = the leading eigenvectors of Σᵥ Pᵥ (maximising Σᵥ tr(GᵀPᵥG) with GᵀG = I), with the ridge
+  hat matrix Pᵥ = Xᵥ(XᵥᵀXᵥ + λI)⁻¹Xᵥᵀ, λ = reg × trace / dimension, reg ∈ {0.1, 1}, 50 dimensions (at most
+  *n* − 1), each gene the mean of its views' projections; Procrustes: every view rotated onto STRING with
+  R = UVᵀ (orthogonal Procrustes on the training genes that have both), then averaged; kernel average of the
+  views' cosine similarities; SNF (similarity network fusion, Wang et al. 2014: per view the scaled
+  exponential affinity of the paper's equation 1, with 20 neighbours and μ = 0.5; then the steps of the
+  SNFtool 2.3 reference code: each view's status matrix Pᵥ normalised to rows of ½ off the diagonal and ½
+  on it, and symmetrised; Sᵥ = the 20 largest entries of each row of Pᵥ (the diagonal included),
+  row-normalised and built once; 20 iterations of Pᵥ ← Sᵥ (mean of the other views' P) Sᵥᵀ, renormalised
+  and symmetrised after every iteration; then averaged, normalised once more and symmetrised with the
+  identity, F ← (F + Fᵀ + I)/2;
+  the kNN head uses this similarity, kernel ridge the same with its diagonal replaced by the smallest
+  constant that makes it positive semi-definite, then divided by that constant (constant shift embedding,
+  Roth et al. 2003) - corrected and rerun on 9 Dec 2026, the first runs skipped the per-iteration
+  renormalisation and had collapsed); MKL: a kernel average weighted by each view's centred kernel-target
+  alignment with the training knockdowns' mean residuals in the fold's PCA-50 cell space (the ridge head's
+  targets; alignment, squared alignment or uniform weights, chosen by the inner cross-validation).
+- *Late* - average of the single-view predictions (with the kNN head a mixture of their cells; see Heads),
+  or stacking with non-negative weights fitted by non-negative least squares on out-of-fold predictions of
+  the training genes.
 - *Learned* - attention pooling, transformer, gated fusion, DeepSets, and concatenation + linear head (a
   control without a fusion network); the identity-loss test (section 10).
 
 **Heads.** kNN (Euclidean on a fused table, or by similarity for the similarity fusions; for late fusions
 each predicted cell picks a view by its weight, then one of that view's *k* nearest), ridge (ridge on a
-fused table, kernel ridge on a fused similarity, or per view and combined by weight for late fusions), and
-the learned fusions' linear head. Attention pooling also has a kNN version: its fused vector (the input of
-the linear head) replaces the embedding in the kNN head, with *k* chosen together with the epoch and the
-grid. Mean-trained versions fit kNN, ridge or linear heads on each knockdown's pseudobulk log-ratio over the
-panel, log((m + 0.1)/(m_control + 0.1)), choose settings by the inner-CV squared error of that log-ratio,
-and emit control cells scaled gene by gene by the predicted ratio.
+fused table; for the similarity fusions kernel ridge on a positive semi-definite kernel that differs from
+the kNN head's similarity: the sum of the nine cosine kernels divided by 9, missing views as zero rows, for
+the kernel average; the weighted mean of the kernels for MKL; the shifted similarity for SNF; or per view
+and combined by weight for late fusions), and the learned fusions' linear head. Attention pooling also has
+a kNN version: its fused vector (the input of the linear head) replaces the embedding in the kNN head. The
+network is trained with its linear head as usual (epochs by early stopping on the inner-validation loss);
+*k* is chosen together with the grid by inner energy. Mean-trained versions (concatenation with the kNN or
+ridge head; attention pooling and concatenation + linear head, each trained as a whole) are fitted on each
+knockdown's log-ratio of means over the panel, log((m + 0.1)/(m_control + 0.1)), with m the mean CP10k
+over all the knockdown's cells and m_control the same over all control cells (not only the evaluation
+cells); mean-kNN averages its neighbours' log-ratios. They choose settings, and stop training early, by the
+inner-CV squared error of that log-ratio, and emit control cells scaled gene by gene by m̂/m_control (0
+where m_control = 0), with m̂ = max((m_control + 0.1)·exp(ŷ) − 0.1, 0).
 
 **Training of the learned fusions.** The loss is the ridge head's cell-level squared error (each training
-cell's PCA-50 state minus a same-gem-group control cell's, weighted 1/*n* per knockdown), computed exactly
-as the squared error on each training knockdown's mean residual: one row per training knockdown. Full
-batch, AdamW, learning rate 0.001, hidden size 128, view dropout 0.2 (each present view of a gene hidden
-with probability 0.2 per step, never all), at most 400 epochs, early stopping with patience 30 on the
-inner-validation loss. Grids (four candidates each): attention, gated fusion and DeepSets - dropout
-{0.1, 0.3} × weight decay {10⁻⁴, 10⁻²}; transformer - layers {1, 2} × dropout {0.1, 0.3}; concatenation +
-linear head - weight decay {10⁻⁴, 10⁻³, 10⁻², 10⁻¹}. The candidate with the lowest inner energy distance of
-its emitted cells wins; the outer model is trained for the mean of its best inner epochs. The linear head's
-bias starts at the training knockdowns' mean residual.
+cell's PCA-50 state minus a same-gem-group control cell's, weighted 1/*n* per knockdown), computed as the
+squared error on each training knockdown's mean residual (one row per training knockdown), which equals it
+up to an additive constant (the spread of the cells around their knockdown's mean) and a constant factor,
+so both have the same minimiser. Full batch, AdamW, learning rate 0.001, hidden size 128, view dropout 0.2
+(each present view of a gene hidden with probability 0.2 per step, never all), at most 400 epochs, early
+stopping with patience 30 on the inner-validation loss. Grids (four candidates each): attention, gated
+fusion and DeepSets - dropout {0.1, 0.3} × weight decay {10⁻⁴, 10⁻²}; transformer - layers {1, 2} × dropout
+{0.1, 0.3}; concatenation + linear head - weight decay {10⁻⁴, 10⁻³, 10⁻², 10⁻¹}. The candidate with the
+lowest inner energy distance of its emitted cells wins; the outer model is trained for the rounded mean of
+its best epochs in the three inner folds. The linear head's bias starts at the training knockdowns' mean
+residual.
 
 **Attention pooling** (about 82,000 parameters). One encoder per view, Linear(50 → 128) + ReLU, giving
 *e*ᵥ. Gated attention score per gene and view, sᵥ = w · [tanh(A *e*ᵥ) ⊙ sigmoid(B *e*ᵥ)] + bᵥ, with A, B:
@@ -211,16 +254,19 @@ same for every gene. **DeepSets**: per-view two-layer encoders, the mean over th
 128 → 128 layer with ReLU and dropout. **Concatenation + linear head**: the concatenated views and missing
 flags straight into a zero-initialised linear head.
 
-**Seeds.** Every fusion run on all 3 split seeds (DE metrics on seed 0).
+**Seeds.** The fusion runs use all 3 split seeds, with the DE metrics on seed 0 only (section 6), except
+the leave-one-view-out control runs (seed 0 only) and the identity-loss runs (K562 only). The control runs
+have no DE metrics; the attention-pooling kNN run and the identity-loss runs also have pds L1, pds L2 and
+the normalised error on seed 0 only.
 
 ## 9. Control runs
 
 For concatenation + kNN and attention pooling + linear head: leave one view out (each of the nine; seed 0
-only); without HyenaDNA and gene2vec; DepMap without the screened line's own columns (for RPE1, the
-RPE1-derived lines in the table); plus MiniLM as a tenth view; plus a random view; plus STRING with its genes
-shuffled. For concatenation + ridge and concatenation + linear head: without HyenaDNA and gene2vec, plus
-MiniLM, plus a random view and plus shuffled STRING. All control runs use the fast metric set (no DE
-metrics).
+only); without HyenaDNA and gene2vec; DepMap without the screened line's own columns (for K562 also a
+K562-derived line; for RPE1, which has no plain entry, its five derived clones in the table); plus MiniLM as
+a tenth view; plus a random view; plus STRING with its genes shuffled. For concatenation + ridge and
+concatenation + linear head: without HyenaDNA and gene2vec, plus MiniLM, plus a random view and plus
+shuffled STRING. All control runs use the fast metric set (no DE metrics).
 
 ## 10. Identity-loss test (K562, 8 Dec 2026)
 
@@ -243,13 +289,15 @@ pooled R² {{v:fusion_attention_knn:pooled_r2:k562:mean}} → {{v:fusion_attenti
 ## 11. Alignment
 
 Per line, on the knockdowns whose gene has all nine fusion views (K562 1,156, RPE1 1,239, HepG2 1,093,
-Jurkat 1,290): the real response = log((pseudobulk + 0.1) / (control pseudobulk + 0.1)) over the gene
-panel with the knocked-down genes' columns removed, centred over the knockdowns and reduced to 50 dimensions
-by PCA; the nine views as the fusions see them (z-score, PCA 50, same scale) and three fused spaces
-(concatenation + PCA 50; GCCA with the ridge most often chosen in the line's CCA runs; Procrustes onto
-STRING), all fitted on these knockdowns. Measures, with cosine distance where a distance is needed:
-shared neighbours (`embpy.tl.mutual_knn`, *k* = 10, chance 10/(*n* − 1)); TSI (`embpy.tl.tsi`, exact,
-every gene as anchor); QSI (`embpy.tl.qsi`, 20,000 sampled pairs of gene pairs, seed 0); linear CKA
+Jurkat 1,290): the real response = log((m + 0.1) / (m_control + 0.1)), with m the knockdown's mean CP10k
+over all its cells and m_control the same over all control cells (not Cell Eval 2's pseudobulks of the
+evaluation cells), over the gene panel with the knocked-down genes' columns removed, centred over the
+knockdowns and reduced to 50 dimensions by PCA; the nine views as the fusions see them (z-score, PCA 50,
+same scale) and three fused spaces (concatenation + PCA 50; GCCA with the ridge most often chosen in the
+line's CCA runs; Procrustes onto STRING), all fitted on these knockdowns. Measures, with cosine distance
+where a distance is needed: shared neighbours (`embpy.tl.mutual_knn`, *k* = 10, chance 10/(*n* − 1)); TSI
+(`embpy.tl.tsi`, exact, every gene as anchor); QSI (`embpy.tl.qsi`, 20,000 sampled pairs of gene pairs,
+seed 0); linear CKA
 (`embpy.tl.linear_cka`) - all through `embpy_repro.analysis.unsupervised.compare_embeddings`; Procrustes
 similarity (embpy's `procrustes_similarity`: sum of the singular values of X̃ᵀỸ for centred,
 unit-Frobenius-norm tables); held-out CCA (embpy's `cca_sharing`: mean of the top 10 canonical correlations
@@ -270,8 +318,9 @@ silhouette −0.09).
 ## 12. DepMap response-strength analysis
 
 Same genes and preprocessing as the alignment. Response strength = the L2 norm of the uncentred log-ratio
-(target columns removed). (1) Spearman correlation between DepMap's mean gene effect over its 1,178 cell
-lines and the response strength: −0.456 (K562), −0.591 (RPE1), −0.447 (HepG2), −0.407 (Jurkat).
+(target columns removed). (1) Spearman correlation between the gene's mean over the 1,178 columns of the
+DepMap embedding (gene effects z-scored per cell line, so not the raw gene effect) and the response
+strength: −0.456 (K562), −0.591 (RPE1), −0.447 (HepG2), −0.407 (Jurkat).
 (2) For each view, ridge regression (penalty 10 × the number of training knockdowns) to log response
 strength, 5-fold cross-validation with the same folds for every view; Spearman correlation of the
 out-of-fold predictions: DepMap about 0.43, STRING 0.10, GenePT 0.08, the others lower (means over the
