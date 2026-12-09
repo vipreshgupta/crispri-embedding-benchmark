@@ -29,11 +29,13 @@ Values per (set, line, split seed), each seed covering every test knockdown of t
   member scaled against the baseline - lower-is-better ``1 - u/b``, higher-is-better
   ``(u - b)/(1 - b)`` - clipped at 0, then averaged) on the members of Cell Eval 2's ``vcc`` profile
   (``expr_mae`` = MAE, ``pds_l1`` = PDS, ``de_wilcoxon_overlap`` = DES).
-* ``ce2_score``: ``cell_eval2.score.score_metrics`` (native policies of the catalog: Box-Cox penalty
-  instead of clipping for error metrics worse than the baseline, clamps per metric) on
-  ``cell_eval2.competition.competition_members()``; its ``expr_mse_unbiased_capped_norm`` member is
-  derived exactly from the two per-knockdown columns by ``aggregate_metrics_wide``. This is the
-  ``from_baseline`` average against Train Mean, not the replicate-anchored competition score.
+* ``ce2_score``: ``cell_eval2.score.score_metrics`` (native policies of the catalog: the four bounded
+  members ``(u - b)/(1 - b)``, not clipped below 0; ``de_wilcoxon_lfc_nmae`` ``1 - u/b``, linear down
+  to -6; ``expr_mse_unbiased_capped_norm`` ``1 - u/b`` clamped to [0, 1]; no Box-Cox penalty acts on
+  these six) on ``cell_eval2.competition.competition_members()``; its
+  ``expr_mse_unbiased_capped_norm`` member is derived exactly from the two per-knockdown columns by
+  ``aggregate_metrics_wide``. This is the ``from_baseline`` average against Train Mean, not the
+  replicate-anchored competition score.
 
 For both composites the aggregates of the set and of the baseline are built with
 ``cell_eval2.run.aggregate_metrics_wide`` (mean over the seed's knockdowns, NaN dropped) and the baseline
@@ -483,14 +485,18 @@ def _notes(models: list[dict], rows: list[tuple], checks: dict, line_labels: dic
             f"({', '.join(members[VCC_SCORE])}): per split seed the mean over the seed's knockdowns "
             "(aggregate_metrics_wide) of the model and of Train Mean of the same line and seed; each member "
             "scaled against Train Mean (lower is better: 1 - u/b; higher is better: (u - b)/(1 - b)), clipped "
-            "at 0, then averaged. Train Mean scores 0. expr_mae equals delta_mae here (both are computed "
-            "against the real control cells).")
+            "at 0, then averaged. Train Mean scores 0. expr_mae (the MAE between the predicted and real "
+            "pseudobulks) equals delta_mae here up to rounding: delta_mae subtracts the same real control "
+            "pseudobulk on both sides, so the control cancels.")
     if CE2_SCORE in members:
         notes[CE2_SCORE] = (
             f"Cell Eval 2 {version} score.score_metrics on competition_members() "
             f"({', '.join(members[CE2_SCORE])}) against Train Mean of the same line and seed, with the "
-            "catalog's own scoring policies (error metrics worse than the baseline get a Box-Cox penalty "
-            "instead of being clipped). expr_mse_unbiased_capped_norm = normalised error, derived exactly by "
+            "catalog's own scoring policies: pds_cosine, de_wilcoxon_direction_fidelity_yield_raw, "
+            "de_wilcoxon_direction_reach_raw and de_wilcoxon_sig_jaccard scaled as (u - b)/(1 - b), not "
+            "clipped below 0; de_wilcoxon_lfc_nmae as 1 - u/b, linear down to -6; "
+            "expr_mse_unbiased_capped_norm as 1 - u/b, clamped to [0, 1]; no Box-Cox penalty acts on these "
+            "six. expr_mse_unbiased_capped_norm = normalised error, derived exactly by "
             "aggregate_metrics_wide from expr_mse_unbiased_capped and expr_distance_unbiased. This is the "
             "average scaled score against Train Mean (from_baseline), not the replicate-anchored "
             "competition score. Train Mean scores 0.")
