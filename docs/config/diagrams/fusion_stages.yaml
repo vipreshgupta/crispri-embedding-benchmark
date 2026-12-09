@@ -13,7 +13,8 @@ nodes:
     info: |
       STRING, DepMap (1,178 lines), GenePT scaled, PoPS, WikiCrow, Omics, ESM2 650M, gene2vec and
       HyenaDNA, each z-scored and reduced to 50 dimensions by PCA on the training knockdowns. A gene
-      missing from an embedding is masked, never filled in.
+      missing from an embedding gets zeros there and a missing flag; each fusion then masks it or uses
+      only the embeddings the gene has.
 
   # ---- early
   - id: early

@@ -188,7 +188,7 @@ sections:
             lines: both
             reference: train_mean
             sort: value
-            source: Cell Eval 2 per-knockdown metrics, mean over knockdowns, mean ± SD over 3 seeds.
+            source: Cell Eval 2 per-knockdown metrics, mean over knockdowns, then mean ± SD over the split seeds that have the metric (three for the main metrics; the tooltip lists them).
       - id: distributions
         label: Per-knockdown spread
         summary: How the scores of single knockdowns spread for each embedding.

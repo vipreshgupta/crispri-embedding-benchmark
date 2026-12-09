@@ -23,8 +23,9 @@ nodes:
     kind: planned
     info: |
       **Planned.** The knockdown has been measured in other cell lines; predict its effect in a cell line
-      where it was not measured. Needs genes measured in several lines: 638 knockdowns appear in all four
-      lines, and 1,537 genes are measured in all four.
+      where it was not measured. Needs knockdowns measured in several lines: 638 knockdowns appear in all
+      four lines. Every line measures the same 6,642 genes; 1,537 of them are in all four lines' gene
+      panels.
 
   - id: s2
     label: S2 · done

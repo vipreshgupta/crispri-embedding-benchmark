@@ -100,7 +100,8 @@ nodes:
     kind: output
     info: |
       One value per knockdown and metric; the mean over the line's knockdowns gives one number per seed;
-      the site shows the mean ± SD over the 3 seeds. See the Metrics page for what each metric asks.
+      the site shows the mean ± SD over the split seeds (three for the main metrics; every value's tooltip
+      lists its seeds). See the Metrics page for what each metric asks.
 
 edges:
   - {from: screen, to: knockdowns}

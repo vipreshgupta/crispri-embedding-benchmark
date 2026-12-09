@@ -100,9 +100,10 @@ nodes:
     info: |
       Loss: mean squared error between predicted and real shift of each training knockdown (its cells
       minus matched control cells of the same batch, in PCA-50 space). AdamW, learning rate 0.001, full
-      batch, up to 400 epochs, early stopping with patience 30 on the inner folds. Dropout (0.1, 0.3) ×
-      weight decay (10⁻⁴, 10⁻²) chosen by inner energy distance; the final model trains for the mean best
-      epoch of the inner folds (about 90 to 110). The identity-loss test adds an InfoNCE term to this loss.
+      batch, up to 400 epochs, early stopping with patience 30 on the MSE of the inner validation
+      knockdowns. Dropout (0.1, 0.3) × weight decay (10⁻⁴, 10⁻²) chosen by inner energy distance; the
+      final model trains for the rounded mean of the three inner best epochs (about 90 to 110). The
+      identity-loss test adds λ × InfoNCE to this loss (λ 0.5 or 2, chosen in the inner cross-validation).
 
   - id: knn
     label: kNN version
@@ -112,7 +113,8 @@ nodes:
     kind: model
     info: |
       The trained network's fused vector *z* is used as the gene's embedding in the benchmark's kNN head;
-      *k* is chosen together with the epoch and the other settings in the inner cross-validation.
+      *k* is chosen with the other settings by the inner energy distance, and the number of epochs comes
+      from early stopping, as for the linear head.
 
   - id: knn_cells
     label: Real cells of neighbours
