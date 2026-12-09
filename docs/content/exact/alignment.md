@@ -1,0 +1,47 @@
+<details>
+<summary>Exact details - how the six alignment measures are computed</summary>
+
+**Which knockdowns.** Per line, the knockdowns whose gene has all nine fusion embeddings (K562 1,156,
+RPE1 1,239, HepG2 1,093, Jurkat 1,290). Embedding versus embedding uses the 1,674 genes that have all nine
+(the four screens together).
+
+**The real responses** (form R2 of the observed response). For each knockdown $p$ the log-ratio
+$y_{pg} = \ln\big((\bar x_{pg} + 0.1) / (\bar x_{\mathrm{ctrl},g} + 0.1)\big)$ over the gene panel, where
+$\bar x_p$ is the mean over **all** the knockdown's cells of counts per 10,000 (each cell's total over the
+6,642 genes) and $\bar x_{\mathrm{ctrl}}$ the same over all control cells - not only the evaluation cells.
+The columns of every knocked-down gene are removed; the table is centred over the knockdowns and reduced
+to 50 dimensions by PCA (the scores $U_{:50} S_{:50}$).
+
+**The spaces.** The nine embeddings as the fusions see them (z-score, PCA 50, balanced scale, fitted on
+these knockdowns), and three fused spaces fitted on the same knockdowns: concatenation + PCA 50, generalised
+CCA (with the ridge the line's CCA runs chose most often) and Procrustes onto STRING.
+
+**The measures** (cosine distance $d$ wherever a distance is needed):
+
+- *Shared neighbours* (`embpy.tl.mutual_knn`, $k = 10$): $\frac{1}{n}\sum_i |N_X(i) \cap N_Y(i)| / k$, with
+  $N(i)$ the 10 nearest knockdowns of $i$. Chance is about $10/(n-1)$.
+- *TSI* (`embpy.tl.tsi`, exact): over all triplets $(i, j, l)$, the share where both spaces agree on
+  whether $j$ or $l$ is closer to the anchor $i$. Chance 0.5.
+- *QSI* (`embpy.tl.qsi`): over pairs of knockdown pairs $\{(i,j), (k,l)\}$, the share where both spaces
+  agree on which pair is further apart; 20,000 sampled quadruplets (seed 0). Chance 0.5.
+- *Linear CKA* (`embpy.tl.linear_cka`): with column-centred $\tilde X, \tilde Y$,
+  $\lVert \tilde Y^\top \tilde X \rVert_F^2 / (\lVert \tilde X^\top \tilde X \rVert_F\, \lVert \tilde Y^\top \tilde Y \rVert_F)$.
+- *Procrustes similarity*: $X$ and $Y$ centred and scaled to unit Frobenius norm, then
+  $s = \lVert X^\top Y \rVert_*$ (the sum of the singular values); $s = 1$ when the spaces are equal up to
+  a rotation, and the residual after the best rotation is $\sqrt{2 - 2s}$.
+- *Held-out CCA*: the knockdowns are split at random into two halves (seed 0). On the first half the
+  covariances are whitened with $(C + 0.1\,\bar\lambda I)^{-1/2}$ ($\bar\lambda$: mean eigenvalue of $C$) and
+  the canonical directions taken from the SVD of $W_X C_{XY} W_Y$; on the second half the correlation of each
+  of the top 10 pairs of projections is computed and averaged. Done both ways and averaged.
+
+**Chance for CKA, Procrustes and CCA.** These have no closed-form chance level; the reference is a
+shuffled-gene null: the same measure with one embedding's genes permuted (a fixed random permutation).
+
+**Software.** All six measures are embpy's functions (module `embpy.tl.alignment`). Shared neighbours,
+TSI, QSI and CKA come from embpy's main version, called through
+`embpy_repro.analysis.unsupervised.compare_embeddings`. Procrustes similarity (`procrustes_similarity`) and
+held-out CCA (`cca_sharing` with 10 components, ridge 0.1, no extra PCA and the two halves above as its two
+folds) come from embpy's branch `feat/alignment-sharing`, not yet merged into main. They give the same values
+as the NumPy code used before (largest difference 4 × 10⁻¹⁴).
+
+</details>

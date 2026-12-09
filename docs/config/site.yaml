@@ -87,6 +87,7 @@ sections:
         summary: What is predicted, from what, and how it is scored.
         blocks:
           - {type: markdown, src: setup/task.md}
+          - {type: markdown, src: exact/response.md}
           - {type: flow-diagram, title: The pipeline, src: diagrams/pipeline.yaml}
       - id: metrics
         label: Metrics
@@ -97,11 +98,15 @@ sections:
             title: All metrics
             howto: One card per metric, grouped by the question it answers (identity, pattern, error, DE genes, combined scores, alignment). The arrow says whether higher or lower is better; chance is the value of a random guess. Hover a card for the short definition; click it for the full definition, formula, the best models and the Upper Bound per line.
           - {type: markdown, src: setup/metrics_more.md}
+          - {type: markdown, src: exact/metrics.md}
+          - {type: markdown, src: exact/de.md}
+          - {type: markdown, src: exact/statistics.md}
       - id: baselines
         label: Baselines & Upper Bound
         summary: Train Mean, Perturb Mean, control cells, random embedding, Best single and the Upper Bound.
         blocks:
           - {type: markdown, src: setup/baselines.md}
+          - {type: markdown, src: exact/upper_bound.md}
           - type: bar-chart
             title: Baselines and references
             sets: {include: [control_cells, train_mean, perturb_mean, random_embedding, best_single, upper_bound]}
@@ -115,12 +120,15 @@ sections:
         summary: What each gene embedding is built from.
         blocks:
           - {type: markdown, src: setup/embeddings.md}
+          - {type: markdown, src: exact/embeddings.md}
           - {type: model-cards, title: Single embeddings, kinds: [single]}
       - id: data
         label: Data
         summary: The four CRISPRi screens - knockdowns, cells, genes and overlap.
         blocks:
           - {type: markdown, src: setup/data.md}
+          - {type: markdown, src: exact/cells.md}
+          - {type: markdown, src: exact/normalisation.md}
           - type: data-table
             title: The four cell lines
             source_data: dataset
@@ -130,12 +138,15 @@ sections:
         summary: How knockdowns are split into training and test sets (3 folds × 3 seeds, inner folds for settings).
         blocks:
           - {type: markdown, src: setup/splits.md}
+          - {type: markdown, src: exact/splits.md}
           - {type: flow-diagram, title: Nested cross-validation, src: diagrams/splits.yaml}
       - id: training
         label: Prediction heads & settings
         summary: kNN and ridge heads, the settings grid, and what each model chose in each fold.
         blocks:
           - {type: markdown, src: setup/training.md}
+          - {type: markdown, src: exact/heads.md}
+          - {type: markdown, src: exact/selection.md}
           - type: data-table
             title: Settings chosen in each fold
             source_data: settings-single
@@ -251,6 +262,7 @@ sections:
         summary: Early, middle, late and learned fusion - how each method combines the nine embeddings.
         blocks:
           - {type: markdown, src: fusion/methods.md}
+          - {type: markdown, src: exact/fusion.md}
           - {type: flow-diagram, title: Where the embeddings are combined, src: diagrams/fusion_stages.yaml}
           - {type: model-cards, title: Fusion runs, kinds: [fusion]}
       - id: heads
@@ -385,6 +397,7 @@ sections:
         summary: Shared neighbours, TSI, QSI, CKA, Procrustes and CCA for every space and line.
         blocks:
           - {type: markdown, src: alignment/measures.md}
+          - {type: markdown, src: exact/alignment.md}
           - type: heatmap
             title: All alignment measures
             source_data: alignment-response
@@ -450,11 +463,73 @@ sections:
         summary: The complete methods in one place.
         blocks:
           - {type: markdown, src: reference/methods.md}
+      - id: computation
+        label: How it is computed
+        summary: Every step from the single cells to each score, with the exact values and formulas - observed response, preprocessing, splits, heads, metrics, statistics. Each step opens on click.
+        blocks:
+          - {type: markdown, src: reference/computation.md}
+          - type: markdown
+            title: 1. The screens and the cells used
+            intro: Which cells of the four Replogle–Nadig CRISPRi screens enter the benchmark.
+            src: exact/cells.md
+          - type: markdown
+            title: 2. Normalisation and genes
+            intro: How each cell's counts are normalised and which genes are measured.
+            src: exact/normalisation.md
+          - type: markdown
+            title: 3. The observed (real) response
+            intro: What a knockdown's real response is, and the form each model is trained on.
+            src: exact/response.md
+          - type: markdown
+            title: 4. Splits
+            intro: Outer folds, split seeds, identity groups and the inner folds that choose every setting.
+            src: exact/splits.md
+          - type: markdown
+            title: 5. The embeddings
+            intro: How each gene embedding is produced and prepared before a model sees it.
+            src: exact/embeddings.md
+          - type: markdown
+            title: 6. Baselines and prediction heads
+            intro: Train Mean, the kNN and Ridge heads and the mean-trained heads, and how a prediction becomes cells.
+            src: exact/heads.md
+          - type: markdown
+            title: 7. Choosing settings inside each fold
+            intro: How the inner cross-validation picks the embedding variant, the head and its parameter.
+            src: exact/selection.md
+          - type: markdown
+            title: 8. Scores (Cell Eval 2)
+            intro: The definition of every score on this site.
+            src: exact/metrics.md
+          - type: markdown
+            title: 9. Differential-expression scores
+            intro: How the DE tests are run on the real and predicted cells and compared.
+            src: exact/de.md
+          - type: markdown
+            title: 10. Upper Bound
+            intro: What the Upper Bound estimates and how.
+            src: exact/upper_bound.md
+          - type: markdown
+            title: 11. Fusion
+            intro: How the nine embeddings are prepared and combined by each fusion technique.
+            src: exact/fusion.md
+          - type: markdown
+            title: 12. Statistics
+            intro: How values are averaged over knockdowns, split seeds and lines, the gap closed, pooled R² and the paired bootstrap intervals.
+            src: exact/statistics.md
+          - type: markdown
+            title: 13. Alignment
+            intro: The six measures that compare embeddings with each other and with the responses.
+            src: exact/alignment.md
+          - type: markdown
+            title: 14. Software, and what comes from embpy
+            intro: Versions, and which steps use embpy's own functions and which use the benchmark's code.
+            src: exact/software.md
       - id: sources
         label: Data sources & build
         summary: Where every number comes from and when the data was built.
         blocks:
           - {type: markdown, src: reference/sources.md}
+          - {type: markdown, src: exact/software.md}
           - {type: data-table, title: Data files, source_data: manifest}
       - id: changelog
         label: What's new
