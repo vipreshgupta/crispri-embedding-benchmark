@@ -1,5 +1,6 @@
 # Copy to build/paths.local.yaml (not committed) and point to your local copies of the results.
-# Environment variables SITE_RESULTS_ROOT, SITE_EMBEDDINGS_DIR and SITE_ALIGNMENT_DIR override these.
+# Environment variables SITE_RESULTS_ROOT, SITE_EMBEDDINGS_DIR, SITE_ALIGNMENT_DIR, SITE_GENESETS_DIR and
+# SITE_COUNTS_DIR override these.
 
 # Output root of the benchmark runs: one folder per cell line (replogle_nadig_k562, ...) with
 # singlecell/, cell_benchmark/ and fusion_benchmark/ inside.
@@ -14,3 +15,8 @@ alignment_dir: /path/to/alignment_tables
 # Folder with the Enrichr gene-set library GO_Biological_Process_2025.txt (names the response groups).
 # Default: the embpy_repro profile's cache (<cache_root>/genesets), where embpy_repro downloads it.
 genesets_dir: /path/to/genesets
+
+# Folder with the raw count matrices of the four lines (the benchmark's raw_path files: k562.h5ad, rpe1.h5ad,
+# hepg2.h5ad, jurkat.h5ad). Needed only to recompute the real response (build/delta.py), which averages
+# log-normalised expression over all cells of each knockdown and all control cells.
+counts_dir: /path/to/replogle_nadig/counts

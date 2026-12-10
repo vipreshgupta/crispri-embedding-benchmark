@@ -4,7 +4,8 @@ Every source module in ``build/sources`` uses these so that all data files follo
 (see DEVELOPER.md, "Data files"):
 
 * local input locations come from ``build/paths.local.yaml`` (not committed; copy ``paths.example.yaml``)
-  or the environment variables ``SITE_RESULTS_ROOT``, ``SITE_EMBEDDINGS_DIR``, ``SITE_ALIGNMENT_DIR``;
+  or the environment variables ``SITE_RESULTS_ROOT``, ``SITE_EMBEDDINGS_DIR``, ``SITE_ALIGNMENT_DIR``,
+  ``SITE_GENESETS_DIR``, ``SITE_COUNTS_DIR``;
 * numbers are written with at most 6 significant digits, ``NaN``/``inf`` become ``null``;
 * JSON is compact (no spaces) and UTF-8.
 """
@@ -27,7 +28,7 @@ CACHE = REPO / "build" / "cache"
 BUILD = REPO / "build"
 
 _ENV = {"results_root": "SITE_RESULTS_ROOT", "embeddings_dir": "SITE_EMBEDDINGS_DIR",
-        "alignment_dir": "SITE_ALIGNMENT_DIR", "genesets_dir": "SITE_GENESETS_DIR"}
+        "alignment_dir": "SITE_ALIGNMENT_DIR", "genesets_dir": "SITE_GENESETS_DIR", "counts_dir": "SITE_COUNTS_DIR"}
 
 
 def load_yaml(path: str | Path) -> Any:

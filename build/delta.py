@@ -1,18 +1,24 @@
 """The real response of each knockdown, the scanpy way: log-normalise every cell, average, subtract the control.
 
-Per cell: counts / total counts of the cell x 10,000, then log1p (as ``sc.pp.normalize_total(target_sum=1e4)``
-+ ``sc.pp.log1p`` on the whole transcriptome; the cells' total counts are in ``obs["n_counts"]``, the stored
-panel is a subset). This is the benchmark's own per-cell normalisation
-(``embpy_repro.genetic.cellbench.CellData.from_singlecell``). Per knockdown: the mean of its cells'
-log1p(CP10k) minus the mean of the control cells' log1p(CP10k), over the gene panel
-(``scanpy.get.aggregate``). No pseudocount and no log of a ratio of means.
+Per cell: counts / total counts of the cell x 10,000, then log1p, the total taken over every gene of the raw
+matrix (as ``sc.pp.normalize_total(target_sum=1e4)`` + ``sc.pp.log1p``). Per knockdown: the mean of its cells'
+log1p(CP10k) minus the mean of the control cells' log1p(CP10k), over the gene panel. No pseudocount and no
+log of a ratio of means.
 
-Used by the alignment-related sources (spaces, depmap_strength). The table is cached in
-``build/cache/delta/<line>.npz`` (ids, genes, delta, n_cells, n_control); delete it to recompute.
+The cells are **all** the cells of every benchmarked knockdown and all control cells: the cells behind the
+benchmark's ``singlecell/means.npz``, not only the evaluation cells of ``cells.h5ad`` (at most 50 per
+knockdown and 4,000 controls in the published runs). The raw count matrix is streamed once with the
+benchmark's own reader, cell table and per-cell normalisation (``embpy_repro.datasets.prepare``: ``RawH5ad``,
+``build_cell_table``, ``normalise_block``), and the cells are grouped exactly as ``means.npz`` groups them.
+Two checks guard this: every group's number of cells equals ``means.npz``'s, and the plain (unlogged) CP10k
+means reproduce ``means.npz``'s means.
+
+The raw matrices are found in ``counts_dir`` (build/paths.local.yaml or ``SITE_COUNTS_DIR``), under the file
+name of each dataset's ``raw_path``. Used by the alignment-related sources (spaces, depmap_strength). The
+table is cached in ``build/cache/delta/<line>.npz`` (ids, genes, delta, n_cells, n_control, cells); delete it
+to recompute.
 """
 from __future__ import annotations
-
-from types import SimpleNamespace
 
 import numpy as np
 
@@ -20,27 +26,75 @@ from build import common
 
 TARGET_SUM = 1e4
 CACHE = common.CACHE / "delta"
+CELLS = "all"  # which cells the cached tables hold (stored in each file; a cache of other cells is recomputed)
 
 
-def compute(line: dict) -> dict:
-    import anndata as ad
-    import pandas as pd
-    import scanpy as sc
-    from embpy_repro.genetic.cellbench import CellData
+def compute(line: dict, chunk_size: int = 20_000) -> dict:
+    import scipy.sparse as sp
+    from embpy_repro.config import load_profile
+    from embpy_repro.datasets.prepare import (RawH5ad, build_cell_table, gene_table, normalise_block, raw_file,
+                                              required_obs_columns)
+    from embpy_repro.datasets.spec import load_dataset_spec
 
-    a = ad.read_h5ad(common.line_dir(line) / "singlecell" / "cells.h5ad")
-    cells = CellData.from_singlecell(SimpleNamespace(cells=a, genes=[str(g) for g in a.var_names]),
-                                     target_sum=TARGET_SUM)
-    log = ad.AnnData(X=cells.log, obs=pd.DataFrame(index=a.obs_names), var=a.var[[]])
-    log.obs["group"] = np.where(cells.is_control, "__control__", cells.perturbation)
-    agg = sc.get.aggregate(log, by="group", func="mean")
-    means = pd.DataFrame(agg.layers["mean"], index=agg.obs_names.astype(str), columns=a.var_names.astype(str))
-    ctrl = means.loc["__control__"]
-    ids = sorted(i for i in means.index if i != "__control__")
-    n = log.obs["group"].value_counts()
-    out = {"ids": np.array(ids, dtype=str), "genes": np.array(means.columns, dtype=str),
-           "delta": (means.loc[ids] - ctrl).to_numpy(), "n_cells": n.loc[ids].to_numpy(),
-           "n_control": int(n.loc["__control__"])}
+    common.setup_embpy_env()
+    counts_dir = common.paths().get("counts_dir")
+    if counts_dir is None:
+        raise SystemExit("Set counts_dir in build/paths.local.yaml (or SITE_COUNTS_DIR) to the folder with the "
+                         "raw count matrices (<line>.h5ad) to compute the real response.")
+    spec = load_dataset_spec(line["folder"], load_profile(None))
+    raw = counts_dir / raw_file(spec).name
+
+    with np.load(common.line_dir(line) / "singlecell" / "means.npz", allow_pickle=False) as z:
+        mean_ids = [str(x) for x in z["mean_ids"]]
+        control_id = str(z["control_id"])
+        panel_genes = [str(g) for g in z["genes"]]
+        n_ref = z["n_cells"].astype(np.int64)
+        means_ref = z["means"].astype(np.float64)
+    n_groups = len(mean_ids)
+    ctrl_row = mean_ids.index(control_id)
+
+    with RawH5ad(raw, layer=spec.expression.layer) as reader:
+        cells = build_cell_table(spec, reader.read_obs(required_obs_columns(spec)))
+        genes, _ = gene_table(spec, reader.read_var())
+        column = {str(g): i for i, g in enumerate(genes.index)}
+        panel = np.array([column[g] for g in panel_genes])
+        # the groups of means.npz: one per benchmarked knockdown, and all control labels pooled in one
+        code = {p: c for c, p in enumerate(cells.pert_ids)}
+        group_of_code = np.full(len(cells.pert_ids), -1, dtype=np.int64)
+        for g, p in enumerate(mean_ids):
+            if g != ctrl_row:
+                group_of_code[code[p]] = g
+        group_of_code[np.flatnonzero(cells.pert_is_control)] = ctrl_row
+        cell_group = np.where(cells.valid, group_of_code[np.maximum(cells.pert_code, 0)], -1)
+
+        log_sum = np.zeros((n_groups, panel.size))
+        cp10k_sum = np.zeros((n_groups, panel.size))
+        n = np.zeros(n_groups, dtype=np.int64)
+        for start, stop, block in reader.iter_chunks(chunk_size):
+            grp = cell_group[start:stop]
+            lib = np.asarray(block.sum(axis=1), dtype=np.float64).ravel()
+            rows = np.flatnonzero((grp >= 0) & (lib > 0))  # cells with zero counts are left out, as in means.npz
+            if not rows.size:
+                continue
+            x = sp.csr_matrix(normalise_block(block[rows], "normalize_log1p", TARGET_SUM))[:, panel]
+            ind = sp.csr_matrix((np.ones(rows.size), (grp[rows], np.arange(rows.size))), shape=(n_groups, rows.size))
+            log_sum += (ind @ x).toarray()
+            x.data = np.expm1(x.data)
+            cp10k_sum += (ind @ x).toarray()
+            n += np.bincount(grp[rows], minlength=n_groups)
+
+    if not np.array_equal(n, n_ref):
+        raise ValueError(f"{line['id']}: cells per group differ from means.npz ({int((n != n_ref).sum())} groups)")
+    cp10k = cp10k_sum / n[:, None]
+    err = np.abs(cp10k - means_ref).max() / max(float(np.abs(means_ref).max()), 1.0)
+    if err > 1e-5:
+        raise ValueError(f"{line['id']}: CP10k means differ from means.npz (largest relative difference {err:.2e})")
+    log_mean = log_sum / n[:, None]
+    rows = {p: g for g, p in enumerate(mean_ids)}
+    ids = sorted(p for p in mean_ids if p != control_id)
+    out = {"ids": np.array(ids, dtype=str), "genes": np.array(panel_genes, dtype=str),
+           "delta": log_mean[[rows[p] for p in ids]] - log_mean[ctrl_row],
+           "n_cells": n[[rows[p] for p in ids]], "n_control": int(n[ctrl_row]), "cells": np.array(CELLS)}
     CACHE.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(CACHE / f"{line['id']}.npz", **out)
     return out
@@ -48,10 +102,12 @@ def compute(line: dict) -> dict:
 
 def load(line: dict) -> dict:
     path = CACHE / f"{line['id']}.npz"
-    if not path.is_file():
-        return compute(line)
-    with np.load(path, allow_pickle=False) as z:
-        return {k: z[k] for k in z.files}
+    if path.is_file():
+        with np.load(path, allow_pickle=False) as z:
+            d = {k: z[k] for k in z.files}
+        if str(d.get("cells", "")) == CELLS:
+            return d
+    return compute(line)
 
 
 def response(line: dict, genes: list[str]) -> np.ndarray:
