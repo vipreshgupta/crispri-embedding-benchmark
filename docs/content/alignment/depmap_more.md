@@ -10,17 +10,16 @@ strongly does this knockdown change the cells". DepMap captures much of that.
 
 1. **Essentiality follows strength.** The Spearman correlation between DepMap's mean gene effect (more
    negative = more essential) and the response strength of the knockdown is −0.483 in [[line:k562]],
-   −0.595 in [[line:rpe1]], −0.518 in [[line:hepg2]] and −0.454 in [[line:jurkat]]: essential genes give
+   −0.599 in [[line:rpe1]], −0.497 in [[line:hepg2]] and −0.455 in [[line:jurkat]]: essential genes give
    strong responses.
 2. **DepMap predicts strength; the others barely do.** A ridge regression from each embedding to the log
-   response strength (5-fold cross-validation, chart above) reaches a Spearman correlation of about 0.47
-   with DepMap, against about 0.12 with STRING and 0.09 with GenePT and omics, averaged over the lines; the other
+   response strength (5-fold cross-validation, chart above) reaches a Spearman correlation of about 0.46
+   with DepMap, against about 0.10 with STRING and 0.07 with GenePT and omics, averaged over the lines; the other
    embeddings do worse.
 3. **Strength explains only part of the lead.** Splitting the knockdowns at the median strength, DepMap
-   loses its lead over STRING on QSI and TSI in the stronger half of K562 and Jurkat (and on TSI in the
-   stronger half of HepG2), but keeps it in the stronger half of RPE1 and in the weaker half of all four
-   lines (5 of 8 line × half cells on both measures; for example K562, weaker half: QSI 0.545 for DepMap,
-   0.531 for STRING).
+   loses its lead over STRING on QSI and TSI in the stronger half of K562 and Jurkat, but keeps it in the
+   stronger half of RPE1 and HepG2 and in the weaker half of all four lines (6 of 8 line × half cells on
+   both measures; for example K562, weaker half: QSI 0.560 for DepMap, 0.534 for STRING).
 
 **So**: DepMap's global alignment is partly response strength - real information about a knockdown, but
 not the information that tells knockdowns apart, which is what the kNN head and the identity metrics need

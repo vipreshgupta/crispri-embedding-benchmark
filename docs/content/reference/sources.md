@@ -35,10 +35,11 @@ Paths are relative to the results folder of the benchmark. `<line>` is a cell li
 | `<line>/fusion_benchmark/<run>/selected/s<seed>/choices.jsonl` | per fold, the chosen candidate, head parameter, epochs and learned per-embedding weights | fusion settings, attention weights |
 | `replogle_nadig/embeddings/*.parquet` | the gene embedding tables (one per embedding and variant) | UMAPs, neighbours, alignment, DepMap analysis |
 | `alignment_response.csv`, `alignment_views.csv` | the alignment analysis: each space against the real responses, and embedding against embedding | alignment pages |
+| `counts/k562.h5ad`, `rpe1.h5ad`, `hepg2.h5ad`, `jurkat.h5ad` | the raw counts of every cell of the four screens | the real response of the alignment pages (the delta over all cells), response maps and strength |
 
-The local locations of these inputs - the results folder, the embeddings folder and the folder of the
-alignment analysis - are set in `build/paths.local.yaml` (not part of the repository; copy
-`build/paths.example.yaml`).
+The local locations of these inputs - the results folder, the embeddings folder, the folder of the raw
+counts and the folder of the alignment analysis - are set in `build/paths.local.yaml` (not part of the
+repository; copy `build/paths.example.yaml`).
 
 ## Data files and the scripts that build them
 
@@ -53,6 +54,7 @@ alignment analysis - are set in `build/paths.local.yaml` (not part of the reposi
 | `depmap_strength.json` | `build/sources/depmap_strength.py` | DepMap gene effect against response strength, and how well each embedding predicts response strength |
 | `spaces/<line>.json` | `build/sources/spaces.py` | UMAP positions, nearest neighbours, response groups and strength of every knockdown in every space |
 | (cache) `build/cache/ceiling/` | `build/sources/ceiling.py` | Cell Eval 2's data ceiling per line and half-split seed, read by `scores.py` for the Upper Bound |
+| (cache) `build/cache/delta/` | `build/delta.py` | the real response of every knockdown (the delta over all its cells and all control cells), checked against `means.npz`, read by `spaces.py` and `depmap_strength.py` |
 | `manifest.json` | `build/build_data.py` | build time, files and sizes, a description of every source |
 
 ## Software

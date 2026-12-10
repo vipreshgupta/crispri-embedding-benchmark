@@ -3,7 +3,7 @@
 For each cell line, the knockdowns whose gene has all nine fusion embeddings ([[line:k562]] 1,156,
 [[line:rpe1]] 1,239, [[line:hepg2]] 1,093, [[line:jurkat]] 1,290):
 
-- the **real response** of each knockdown: the mean log-normalised expression of its cells minus that of the control cells over the gene panel
+- the **real response** of each knockdown: the mean log-normalised expression of all its cells minus that of all control cells over the gene panel
   (each cell scaled to 10,000 counts, then log1p - the scanpy way), with the knocked-down genes' own columns removed, centred and reduced
   to 50 dimensions by PCA;
 - each of the **nine embeddings**, z-scored and reduced to 50 dimensions by PCA - as the fusions see them;
@@ -22,7 +22,7 @@ colour scale per measure. The three measures go from local to global:
 
 ## Main messages
 
-- **STRING is the best locally.** It shares about 0.11 of each gene's 10 nearest neighbours with the real
+- **STRING is the best locally.** It shares about 0.12 of each gene's 10 nearest neighbours with the real
   responses (mean of the four lines) - about 14 times chance (about 0.008). This matches the benchmark:
   the kNN head borrows cells from the nearest genes, and STRING is also the strongest single predictor
   ([[page:alignment/vs-prediction|Alignment vs prediction]]).

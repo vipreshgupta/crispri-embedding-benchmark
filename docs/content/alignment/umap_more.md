@@ -21,7 +21,7 @@ every alignment measure. For [[model:depmap_1178]], also try colouring by respon
 ## How the map is made
 
 - **Genes**: the knockdowns whose gene has all nine fusion embeddings (the alignment gene set).
-- **Real response**: the mean log-normalised expression of the knockdown's cells minus that of the control
+- **Real response**: the mean log-normalised expression of all the knockdown's cells minus that of all control
   cells (each cell scaled to 10,000 counts, then log1p - the scanpy way), the knocked-down genes' own columns removed, centred, PCA to 50 dimensions.
 - **Embeddings**: z-score and PCA to 50 dimensions, as the fusions see them; fused spaces as on
   [[page:alignment/overview|What alignment shows]].
@@ -39,8 +39,9 @@ every alignment measure. For [[model:depmap_1178]], also try colouring by respon
 - UMAP keeps neighbourhoods roughly but distorts distances and sizes; use the
   [[page:alignment/measures|alignment measures]] for numbers.
 - **Group names are automatic labels, not curated annotations.** The p-values are not corrected for the
-  thousands of GO terms tested, and the background is only the genes on the map (essential genes). Some
-  names rest on a few genes of a large group: in [[line:rpe1]] a group of 63 knockdowns is named after a
-  term that only 5 of them share, and the group itself is poorly separated (silhouette −0.07). Two groups
+  640 to 777 GO terms tested per line (the terms with 5 to 300 genes on the map), and the background is
+  only the genes on the map (essential genes). Some
+  names rest on a few genes of a large group: in [[line:rpe1]] a group of 64 knockdowns is named after a
+  term that only 5 of them share, and the group itself is poorly separated (silhouette −0.05). Two groups
   can share the same term, and a term describes only part of a group's genes. Hover a group name for how
   many of its genes are in the term.

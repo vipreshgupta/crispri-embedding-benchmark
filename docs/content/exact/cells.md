@@ -30,8 +30,8 @@ every model is trained on and scored against.
 | HepG2 | 1,340 | 96,616 | 4,976 | 64,446 | 579 |
 | Jurkat | 1,537 | 184,470 | 12,013 | 78,749 | 215 |
 
-(Evaluation cells = the knockdowns' evaluation cells + 4,000 controls.) The mean-trained fusion heads, the
-alignment analysis and the DepMap response strength instead use each knockdown's mean over **all** its
-cells and the controls' mean over **all** control cells (see the observed response, form R2).
+(Evaluation cells = the knockdowns' evaluation cells + 4,000 controls.) The mean-trained fusion heads
+(form R2 of the observed response) and the alignment analysis, the response maps and the response strength
+(form R5) instead use **all** of each knockdown's cells and **all** control cells.
 
 </details>
