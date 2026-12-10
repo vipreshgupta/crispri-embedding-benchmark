@@ -21,8 +21,14 @@ settings chosen by the inner cross-validation.
   The best fusion on identity is [[model:fusion_mkl_knn]] ({{v:fusion_mkl_knn:pds_cosine:all}}).
 - **The weights are far from uniform** (one ninth, about 0.11, each would be uniform). DepMap
   ([[model:depmap_1178]]) gets the largest share in [[line:k562]], [[line:rpe1]] and [[line:hepg2]] (up to
-  0.31 in RPE1), STRING in [[line:jurkat]]; HyenaDNA is almost switched off (0.03 or less). Gated fusion,
-  with one weight per embedding for all genes, stays near uniform (0.09 to 0.13).
+  0.31 in RPE1), STRING in [[line:jurkat]]; HyenaDNA is almost switched off (0.03 or less).
+- **Gated fusion stays close to uniform (0.09 to 0.13), but it does prefer embeddings.** Its one weight per
+  embedding for all genes comes from a free number that starts at zero, and the optimiser (AdamW, learning
+  rate 10⁻³, one step per epoch) can move it by at most about 0.001 per step. Over its 139 to 296 epochs the
+  weights spread to a median 86% of the largest spread that allows, so the closeness to uniform reflects the
+  step size, not the embeddings. The order is the same in all four lines: [[model:string_functional]]
+  highest (about 0.13), then [[model:pops]] and [[model:genept_scaled]], and [[model:esm2_650m]],
+  [[model:gene2vec]] and [[model:hyenadna]] lowest (0.09 to 0.10).
 - **A hypothesis for the linear head.** The linear heads that shift control cells all reach about 0.61 to 0.63
   on pds, whether trained on cells or on pseudobulks (attention pooling:
   {{v:fusion_attention_linear:pds_cosine:all}} and {{v:fusion_attention_mean_linear:pds_cosine:all}}).

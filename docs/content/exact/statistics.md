@@ -11,10 +11,20 @@ seeds). Four-line value: per seed the mean over the lines that have the metric (
 only seeds present in all of them), then the mean ± SD of those over the seeds. The identity-loss test,
 for example, has K562 only.
 
+**Differences and ranks are paired by split seed.** Every difference on the site (the "Compared with" rows,
+the "Δ Train Mean" view of the matrices, the bar charts, the cards and the numbers in the texts) is taken
+on the split seeds both models have: the mean of the per-seed differences. A value that exists for seed 0
+only is therefore compared with the other model's seed-0 value, not with its 3-seed mean. A rank is 1 plus
+the number of models that are better on the seeds the two share; with the same seeds everywhere this is
+simply the order of the means. Only when two models share no seed (or, over the four lines, cover
+different lines) is the difference of the means used, and the details say so. The Upper Bound is never
+paired: its three values come from random half-splits of the cells, not from split seeds.
+
 **Gap closed.** $(\text{model} - \text{Train Mean}) / (\text{Upper Bound} - \text{Train Mean})$, oriented so
-that a better model gives a larger number, each value being the line's mean over seeds. Over the lines it
-is a ratio of means: the model's, Train Mean's and the Upper Bound's means over the lines where all three
-exist go into the same formula (not the mean of the per-line gaps).
+that a better model gives a larger number. Per line, the model and Train Mean are taken on the split seeds
+both have, and the Upper Bound is its mean over its half-splits. Over the lines it is a ratio of means: the
+three means over the lines where all three exist go into the same formula (not the mean of the per-line
+gaps).
 
 **Pooled R²** (Cole et al.). Per outer fold
 $1 - \sum_p \mathrm{MSE}_p(\text{model}) / \sum_p \mathrm{MSE}_p(\text{Train Mean})$ over the fold's

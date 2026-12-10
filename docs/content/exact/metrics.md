@@ -49,7 +49,8 @@ of sums, not a mean of ratios.
   DE LFC nMAE, fidelity yield, reach and DE Jaccard. pds, yield, reach and Jaccard: $(u - b)/(1 - b)$,
   not cut at 0; LFC nMAE: $1 - u/b$, at least −6; normalised error: $1 - u/b$ kept within [0, 1]. Then the
   mean of the six. No Box-Cox step acts on any member.
-- The two combined scores exist only where every member exists, so for seed 0 only.
+- The two combined scores exist only where every member exists: for the embeddings and fusions on seed 0
+  only, for the three baselines on all three seeds.
 
 **Which seeds have which scores.** Seed 0: all 18 Cell Eval 2 scores (the fusion control runs: the 12
 non-DE scores). Seeds 1 and 2: the single embeddings and the attention-kNN and identity-loss fusions
