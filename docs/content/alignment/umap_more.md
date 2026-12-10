@@ -21,8 +21,8 @@ every alignment measure. For [[model:depmap_1178]], also try colouring by respon
 ## How the map is made
 
 - **Genes**: the knockdowns whose gene has all nine fusion embeddings (the alignment gene set).
-- **Real response**: log-ratio of the knockdown's pseudobulk to the control pseudobulk (pseudocount 0.1),
-  the knocked-down genes' own columns removed, centred, PCA to 50 dimensions.
+- **Real response**: the mean log-normalised expression of the knockdown's cells minus that of the control
+  cells (each cell scaled to 10,000 counts, then log1p - the scanpy way), the knocked-down genes' own columns removed, centred, PCA to 50 dimensions.
 - **Embeddings**: z-score and PCA to 50 dimensions, as the fusions see them; fused spaces as on
   [[page:alignment/overview|What alignment shows]].
 - **UMAP**: `embpy.tl.compute_umap` on the L2-normalised rows (cosine geometry), 15 neighbours.
@@ -32,7 +32,7 @@ every alignment measure. For [[model:depmap_1178]], also try colouring by respon
   genes on the map as background, over terms with 5 to 300 of them. A group whose best term has p ≥ 10⁻⁴,
   or fewer than 3 of its genes in the term, is labelled "no clear GO theme". The silhouette of a group
   says how well it is separated (−1 to 1).
-- **Response strength**: the log of the length of the knockdown's log-ratio vector.
+- **Response strength**: the log of the length of the knockdown's delta vector.
 
 ## Caveats
 
@@ -40,7 +40,7 @@ every alignment measure. For [[model:depmap_1178]], also try colouring by respon
   [[page:alignment/measures|alignment measures]] for numbers.
 - **Group names are automatic labels, not curated annotations.** The p-values are not corrected for the
   thousands of GO terms tested, and the background is only the genes on the map (essential genes). Some
-  names rest on a few genes of a large group: in [[line:k562]] a group of 58 knockdowns is named after a
-  term that only 4 of them share, and the group itself is poorly separated (silhouette −0.09). Two groups
+  names rest on a few genes of a large group: in [[line:rpe1]] a group of 63 knockdowns is named after a
+  term that only 5 of them share, and the group itself is poorly separated (silhouette −0.07). Two groups
   can share the same term, and a term describes only part of a group's genes. Hover a group name for how
   many of its genes are in the term.

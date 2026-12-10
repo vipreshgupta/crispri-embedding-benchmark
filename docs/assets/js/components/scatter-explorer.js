@@ -59,8 +59,9 @@ const COLOURINGS = [
   },
   {
     value: 'strength', label: 'Response strength',
-    info: "**Response strength**: the log of the length of the knockdown's log-ratio vector (its pseudobulk "
-      + 'against the control pseudobulk over the gene panel). Light: weak response, dark: strong response.',
+    info: "**Response strength**: the log of the length of the knockdown's delta vector (mean log-normalised "
+      + 'expression of its cells minus that of the control cells, over the gene panel). Light: weak response, '
+      + 'dark: strong response.',
   },
   {
     value: 'depmap', label: 'DepMap mean gene effect',
@@ -519,7 +520,7 @@ registerComponent('scatter-explorer', {
         table = lut((t) => C.sequential(0.12 + 0.88 * t));
         fmt = (x) => ctx.format.num(x, 2);
         ends = [`${fmt(lo)} weak`, `${fmt(hi)} strong`];
-        caption = 'Response strength (log of the log-ratio length)';
+        caption = 'Response strength (log of the delta length)';
       } else if (st.colour === 'depmap') {
         values = sp.depmap_mean;
         const v = valid(values.map((x) => (isNum(x) ? Math.abs(x) : null)));

@@ -3,8 +3,8 @@
 For each cell line, the knockdowns whose gene has all nine fusion embeddings ([[line:k562]] 1,156,
 [[line:rpe1]] 1,239, [[line:hepg2]] 1,093, [[line:jurkat]] 1,290):
 
-- the **real response** of each knockdown: the log-ratio of its pseudobulk to the control pseudobulk over
-  the gene panel (pseudocount 0.1), with the knocked-down genes' own columns removed, centred and reduced
+- the **real response** of each knockdown: the mean log-normalised expression of its cells minus that of the control cells over the gene panel
+  (each cell scaled to 10,000 counts, then log1p - the scanpy way), with the knocked-down genes' own columns removed, centred and reduced
   to 50 dimensions by PCA;
 - each of the **nine embeddings**, z-scored and reduced to 50 dimensions by PCA - as the fusions see them;
 - three **fused spaces**: concatenation, CCA (GCCA) and Procrustes onto STRING.
@@ -23,10 +23,10 @@ colour scale per measure. The three measures go from local to global:
 ## Main messages
 
 - **STRING is the best locally.** It shares about 0.11 of each gene's 10 nearest neighbours with the real
-  responses (mean of the four lines) - about 12 times chance (about 0.008). This matches the benchmark:
+  responses (mean of the four lines) - about 14 times chance (about 0.008). This matches the benchmark:
   the kNN head borrows cells from the nearest genes, and STRING is also the strongest single predictor
   ([[page:alignment/vs-prediction|Alignment vs prediction]]).
-- **DepMap is the best on the ordinal global measures** (QSI about 0.60, and TSI, in every line) but weak
+- **DepMap is the best on the ordinal global measures** (QSI about 0.59, and TSI, in every line) but weak
   locally. Its large-scale layout follows partly how strongly a knockdown changes the cells - see
   [[page:alignment/depmap|Why DepMap is global]].
 - **Sequence embeddings align weakly.** [[model:esm2_650m]] is a little above chance on every measure,

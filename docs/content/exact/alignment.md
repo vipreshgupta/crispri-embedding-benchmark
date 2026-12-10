@@ -5,10 +5,15 @@
 RPE1 1,239, HepG2 1,093, Jurkat 1,290). Embedding versus embedding uses the 1,674 genes that have all nine
 (the four screens together).
 
-**The real responses** (form R2 of the observed response). For each knockdown $p$ the log-ratio
-$y_{pg} = \ln\big((\bar x_{pg} + 0.1) / (\bar x_{\mathrm{ctrl},g} + 0.1)\big)$ over the gene panel, where
-$\bar x_p$ is the mean over **all** the knockdown's cells of counts per 10,000 (each cell's total over the
-6,642 genes) and $\bar x_{\mathrm{ctrl}}$ the same over all control cells - not only the evaluation cells.
+**The real responses** (the delta the scanpy way, as `sc.pp.normalize_total(target_sum=1e4)`,
+`sc.pp.log1p` and `sc.get.aggregate`). Each cell $c$ is log-normalised,
+$\ell_{cg} = \ln(1 + 10^4\,x_{cg}/N_c)$, with $x_{cg}$ its counts and $N_c$ its total count over all 6,642 genes
+(the same normalisation the models see). For each knockdown $p$ the delta $y_{pg} = \bar\ell_{pg} - \bar\ell_{\mathrm{ctrl},g}$ over
+the gene panel, where $\bar\ell_p$ is the mean of $\ell$ over **all** the knockdown's cells and
+$\bar\ell_{\mathrm{ctrl}}$ the same over all control cells - not only the evaluation cells. No pseudocount
+other than log1p's 1 and no log of a ratio of means (the log-ratio of means, form R2, used until 10 Dec
+2026, gives values that differ by 0.004 in the median and 0.036 at most, with the same leading single
+embedding on every measure).
 The columns of every knocked-down gene are removed; the table is centred over the knockdowns and reduced
 to 50 dimensions by PCA (the scores $U_{:50} S_{:50}$).
 

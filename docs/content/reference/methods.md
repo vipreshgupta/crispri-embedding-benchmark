@@ -289,9 +289,9 @@ pooled R² {{v:fusion_attention_knn:pooled_r2:k562:mean}} → {{v:fusion_attenti
 ## 11. Alignment
 
 Per line, on the knockdowns whose gene has all nine fusion views (K562 1,156, RPE1 1,239, HepG2 1,093,
-Jurkat 1,290): the real response = log((m + 0.1) / (m_control + 0.1)), with m the knockdown's mean CP10k
-over all its cells and m_control the same over all control cells (not Cell Eval 2's pseudobulks of the
-evaluation cells), over the gene panel with the knocked-down genes' columns removed, centred over the
+Jurkat 1,290): the real response = the delta the scanpy way: each cell scaled to 10,000 counts (its total count
+over all 6,642 genes) and log1p-transformed, then the mean over all the knockdown's cells minus the
+mean over all control cells (not Cell Eval 2's pseudobulks of the evaluation cells), over the gene panel with the knocked-down genes' columns removed, centred over the
 knockdowns and reduced to 50 dimensions by PCA; the nine views as the fusions see them (z-score, PCA 50,
 same scale) and three fused spaces (concatenation + PCA 50; GCCA with the ridge most often chosen in the
 line's CCA runs; Procrustes onto STRING), all fitted on these knockdowns. Measures, with cosine distance
@@ -312,22 +312,22 @@ null. Real data only.
 Process (2025) term: one-sided hypergeometric test with the genes on the map as background, terms with 5
 to 300 of them; a group whose best term has p ≥ 10⁻⁴ or fewer than 3 of its genes in the term is labelled
 "no clear GO theme". The p-values are not corrected for the number of terms tested, and some names rest on
-4 or 5 genes of a group of 40 to 80 with a negative silhouette (for example K562: 4 of 58 genes,
-silhouette −0.09).
+4 or 5 genes of a group of 30 to 65, some with a negative silhouette (for example RPE1: 5 of 63 genes,
+silhouette −0.07).
 
 ## 12. DepMap response-strength analysis
 
-Same genes and preprocessing as the alignment. Response strength = the L2 norm of the uncentred log-ratio
+Same genes and preprocessing as the alignment. Response strength = the L2 norm of the uncentred delta
 (target columns removed). (1) Spearman correlation between the gene's mean over the 1,178 columns of the
 DepMap embedding (gene effects z-scored per cell line, so not the raw gene effect) and the response
-strength: −0.456 (K562), −0.591 (RPE1), −0.447 (HepG2), −0.407 (Jurkat).
+strength: −0.483 (K562), −0.595 (RPE1), −0.518 (HepG2), −0.454 (Jurkat).
 (2) For each view, ridge regression (penalty 10 × the number of training knockdowns) to log response
 strength, 5-fold cross-validation with the same folds for every view; Spearman correlation of the
-out-of-fold predictions: DepMap about 0.43, STRING 0.10, GenePT 0.08, the others lower (means over the
+out-of-fold predictions: DepMap about 0.47, STRING 0.12, GenePT and omics 0.09, the others lower (means over the
 lines). (3) QSI, TSI and shared neighbours of STRING and DepMap with the response on all knockdowns, the
-stronger half (strength at or above the median) and the weaker half: DepMap still leads STRING on QSI and
-TSI in 6 of the 8 line × half cells, including the weaker half of all four lines; its lead disappears only
-in the stronger half of K562 and Jurkat. Response strength explains part of DepMap's global alignment, not
+stronger half (strength at or above the median) and the weaker half: DepMap still leads STRING on both QSI and
+TSI in 5 of the 8 line × half cells, including the weaker half of all four lines; it loses the lead in the
+stronger half of K562 and Jurkat, and on TSI in the stronger half of HepG2. Response strength explains part of DepMap's global alignment, not
 all of it.
 
 ## 13. Software

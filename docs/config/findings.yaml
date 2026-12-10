@@ -78,9 +78,9 @@ findings:
     title: DepMap knows how strong, partly
     text: >-
       [[model:depmap_1178]] matches the large-scale layout of the responses best on QSI and TSI (QSI about
-      0.60) but shares few close neighbours with them, and predicts less well than STRING. Part of its
+      0.59) but shares few close neighbours with them, and predicts less well than STRING. Part of its
       global lead is response strength: its essentiality follows how strongly a knockdown changes the cells
-      (Spearman −0.41 to −0.59), not which genes change. Shared neighbours, not global layout, track the
+      (Spearman −0.45 to −0.60), not which genes change. Shared neighbours, not global layout, track the
       benchmark ([[page:alignment/vs-prediction|Alignment vs prediction]]).
     value: {set: depmap_1178, metric: pds_cosine, line: all}
     link: alignment/depmap

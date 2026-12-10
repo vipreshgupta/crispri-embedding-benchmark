@@ -21,13 +21,13 @@ value and the number of genes; click for details.
 - The **local** measure (shared neighbours) is led by [[model:string_functional]] in every line. The
   ordinal **global** measures (QSI, TSI) are led by [[model:depmap_1178]] in every line. On CKA and
   Procrustes DepMap leads in [[line:rpe1]] and [[line:hepg2]], but STRING is ahead of it in [[line:k562]]
-  (CKA 0.173 vs 0.162; Procrustes 0.347 vs 0.299) and [[line:jurkat]] (0.172 vs 0.160; 0.315 vs 0.285).
+  (CKA 0.207 vs 0.146; Procrustes 0.355 vs 0.278) and [[line:jurkat]] (0.178 vs 0.143; 0.322 vs 0.273).
   An embedding can be good at one scale and weak at the other.
 - **TSI** is anchored on single genes but counts every other gene, so far-away genes dominate it: in
   practice it behaves like a global measure here.
 - **Procrustes** and **CCA** measure the kinds of agreement that the Procrustes and CCA fusions exploit
   between embeddings - here measured against the responses. The fused spaces lead on CCA; among the
-  single embeddings [[model:pops]] is ahead of STRING there (0.485 vs 0.448, mean of the lines).
+  single embeddings [[model:pops]] is ahead of STRING there (0.506 vs 0.461, mean of the lines).
 - **Sequence embeddings are among the weakest**: [[model:hyenadna]] is at chance on every measure,
   [[model:esm2_650m]] only a little above it on most.
 

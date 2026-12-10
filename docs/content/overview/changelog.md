@@ -1,3 +1,17 @@
+## 10 Dec 2026 - real response as a scanpy-style delta
+
+- **New real response for the alignment pages.** The real response of a knockdown is now computed the
+  scanpy way: every cell scaled to 10,000 counts and log1p-transformed, then the mean over the knockdown's
+  cells minus the mean over the control cells (before: the log-ratio of the mean counts, pseudocount 0.1).
+  It is used for every alignment measure, the UMAP explorer (response map, response groups and response
+  strength), the DepMap response-strength analysis, the results by response strength and group, and
+  alignment vs prediction. The alignment values change little (median 0.004, at most 0.036, on held-out CCA
+  and CKA); the leading single embedding of every measure in every line stays the same (among all spaces,
+  only K562's TSI changes leader: the Procrustes fusion now just passes DepMap), while some neighbours in
+  the middle of a ranking swap places. The response groups are recomputed (similar biology, other names and sizes), and DepMap's
+  correlation with response strength is a little stronger (Spearman −0.45 to −0.60). The prediction
+  results and the mean-trained heads do not change.
+
 ## 9 Dec 2026 - SNF corrected, exact details
 
 - **SNF corrected and rerun.** The first SNF runs skipped the renormalisation after each step and

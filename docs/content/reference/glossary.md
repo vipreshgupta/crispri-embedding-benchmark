@@ -28,8 +28,8 @@ clickable for their full definitions.
   total and log-transformed.
 - **Replogle–Nadig screens** - the genome-scale CRISPRi Perturb-seq screens of essential genes in the four
   cell lines used here.
-- **Response strength** - how far a knockdown's response is from the control: the length of its log-ratio
-  vector over the gene panel.
+- **Response strength** - how far a knockdown's response is from the control: the length of its delta vector
+  (mean log-normalised expression minus the control's) over the gene panel.
 
 ## Splits and training
 

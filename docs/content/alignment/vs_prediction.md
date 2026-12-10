@@ -6,11 +6,11 @@ and the benchmark result of the model built on it on the y-axis.
 
 - **Shared neighbours predict the benchmark almost perfectly.** Across the nine embeddings, the ranking on
   [[metric:mutual_knn]] (shared neighbours) matches the ranking on [[metric:pds_cosine]] closely: Spearman
-  ρ = 0.88 in [[line:k562]], 0.98 in [[line:rpe1]], 0.98 in [[line:hepg2]] and 0.88 in [[line:jurkat]]
+  ρ = 0.90 in [[line:k562]], 0.98 in [[line:rpe1]], 0.98 in [[line:hepg2]] and 0.88 in [[line:jurkat]]
   (0.94 on the mean of the lines when the three fused spaces are added). This is what the kNN head
   needs: it borrows cells from the nearest genes, so an embedding is useful when its nearest genes are
   the right ones.
-- **The global measures agree less well.** With [[metric:qsi]] the correlation is 0.75 to 0.92 across the
+- **The global measures agree less well.** With [[metric:qsi]] the correlation is 0.63 to 0.93 across the
   lines, with [[metric:linear_cka]] 0.65 to 0.95 (single embeddings).
 - **DepMap is the outlier.** [[model:depmap_1178]] has the highest QSI and TSI in every line (and the highest
   CKA in RPE1 and HepG2), but only middling shared neighbours and a middling benchmark result
