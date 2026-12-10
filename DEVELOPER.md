@@ -212,6 +212,10 @@ All files are compact UTF-8 JSON written by `build/common.py:write_json` (≤ 6 
 Client-side aggregation (core `Scores`, the only place this happens):
 per line → mean ± SD over the seeds present; **all lines** → for each seed the mean over the set's
 lines (only seeds present in every line), then mean ± SD over seeds. SD is `null` with one seed.
+Comparisons pair the split seeds: differences, gap closed and ranks compare two sets on the seeds both have
+(a seed-0-only run against the other's seed-0 value, not its 3-seed mean); the difference of the means is
+used only without a shared seed or, for all lines, when the two cover different lines. The Upper Bound is
+never paired (its seeds are random half-splits of the cells).
 
 ### `knockdowns/<line>.json` - one value per knockdown
 ```json
@@ -321,9 +325,12 @@ ctx.zoom          // hover zoom (core/zoom.js), mouse/trackpad only:
 `Scores` (from `ctx.data.scores()`):
 `value(set, line, metric)` → `{mean, sd, nSeeds, seeds:[{seed, value, n}]}` or `null`;
 `overall(set, metric)` → same shape plus `lines`; `has(set, metric)`; `sets()`; `metrics()`;
-`rank(setIds, metric, line|'all')` → `Map(set → rank)` (1 = best, direction from metrics.yaml);
-`delta(set, ref, metric, line|'all')` → difference of means;
-`gapInfo(set, metric, line|'all')` → `{value, lines, partial, s, tm, ub}` or `{value: null, reason}` (gap closed).
+`rank(setIds, metric, line|'all')` → `Map(set → rank)` (1 = best, direction from metrics.yaml; 1 + the
+number of sets better on the seeds the two share);
+`pairedDelta(set, ref, metric, line|'all')` → `{mean, sd, nSeeds, seeds, paired, refAtSeeds, a, b, unpairedReason}`;
+`delta(set, ref, metric, line|'all')` → its `mean` (seed-paired difference);
+`gapInfo(set, metric, line|'all')` → `{value, lines, partial, paired, s, tm, ub}` or `{value: null, reason}`
+(gap closed; set and Train Mean on their shared seeds); `gap(...)` → its `value`.
 
 ### Components
 One file per block type in `assets/js/components/`, imported by `components/index.js`:
@@ -370,7 +377,7 @@ Rules every component follows:
 * `{{v:SET:METRIC:LINE}}` → live value from scores.json, e.g. `{{v:best_single:pds_cosine:all}}` →
   "0.624 ± 0.004" (hover: tooltip, click: `cell` details). `LINE` = `all` or a line id. Optional fifth
   part: `:mean`, `:sd`, `:seeds` (number of seeds), `:n` (knockdowns), `:pct` (mean as a percentage).
-* `{{d:SET:REF:METRIC:LINE}}` → live difference of means SET − REF, e.g. "+0.021".
+* `{{d:SET:REF:METRIC:LINE}}` → live difference SET − REF, paired by split seed (`Scores.delta`), e.g. "+0.021".
 * `{{g:SET:METRIC:LINE}}` → live gap closed as a percentage, (SET − Train Mean) / (Upper Bound − Train Mean),
   e.g. `{{g:string_functional:pds_cosine:all}}` → "33%". `all` uses the means over the lines where the set,
   Train Mean and the Upper Bound all have values; a line id uses that line. Direction-aware (positive = better

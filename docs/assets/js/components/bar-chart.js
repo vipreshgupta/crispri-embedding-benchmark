@@ -21,7 +21,6 @@
  * shared with distribution.js, weights-chart.js and kpis.js.
  */
 import { registerComponent } from '../core/registry.js';
-import { sampleSd } from '../core/data.js';
 
 // =================================================================================================
 // Shared helpers
@@ -145,45 +144,12 @@ export function knockdownsText(ctx, v) {
 }
 
 /**
- * Difference set − ref on a metric, paired by split seed where possible.
- * Seeds both have: per-seed differences, mean ± SD over them (SD only with > 1 seed). This is what
- * makes a control run with seed 0 only comparable with a base run that has 3 seeds: it is compared
- * with the base's seed-0 value, not with the base's 3-seed mean.
- * Without shared seeds (or, for 'all', when the two cover different lines) the difference of the
- * means is returned with paired: false.
+ * Difference set − ref on a metric, paired by split seed where possible: Scores.pairedDelta
+ * (core/data.js), shared with the matrices, ranks, KPI cards and text macros.
  * -> {mean, sd, nSeeds, seeds: [seed], paired, refAtSeeds, a, b, unpairedReason} or null
  */
 export function pairedDelta(scores, set, ref, metric, line = 'all') {
-  const a = scores.value(set, line, metric);
-  const b = scores.value(ref, line, metric);
-  if (!a || !b) return null;
-  const sameLines = line !== 'all' || (a.lines || []).join() === (b.lines || []).join();
-  const refBySeed = new Map(b.seeds.map((s) => [s.seed, s.value]));
-  const common = a.seeds.filter((s) => refBySeed.has(s.seed));
-  if (sameLines && common.length) {
-    const diffs = common.map((s) => s.value - refBySeed.get(s.seed));
-    return {
-      mean: avg(diffs),
-      sd: sampleSd(diffs),
-      nSeeds: diffs.length,
-      seeds: common.map((s) => s.seed),
-      paired: true,
-      refAtSeeds: avg(common.map((s) => refBySeed.get(s.seed))),
-      a,
-      b,
-    };
-  }
-  return {
-    mean: a.mean - b.mean,
-    sd: null,
-    nSeeds: 0,
-    seeds: [],
-    paired: false,
-    refAtSeeds: b.mean,
-    a,
-    b,
-    unpairedReason: sameLines ? 'no shared seed' : 'different cell lines',
-  };
+  return scores.pairedDelta(set, ref, metric, line);
 }
 
 /** Is a difference an improvement for this metric? (direction from metrics.yaml) */

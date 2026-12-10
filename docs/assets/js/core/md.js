@@ -12,7 +12,7 @@
  *   {{v:SET:METRIC:LINE}}              live value from scores.json, e.g. {{v:best_single:pds_cosine:all}}
  *                                      -> "0.624 ± 0.004"; LINE = all | a line id. Optional 5th part:
  *                                      :mean | :sd | :seeds | :n (knockdowns) | :pct
- *   {{d:SET:REF:METRIC:LINE}}          live difference of means SET - REF, e.g. "+0.021"
+ *   {{d:SET:REF:METRIC:LINE}}          live difference SET - REF, paired by split seed, e.g. "+0.021"
  *   {{g:SET:METRIC:LINE}}              live gap closed: (SET - Train Mean) / (Upper Bound - Train Mean) as a
  *                                      percentage, e.g. "33%" (direction-aware; LINE = all uses the lines where
  *                                      all three have values; "n/a" with the reason in the tooltip otherwise)

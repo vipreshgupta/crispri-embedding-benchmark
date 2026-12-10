@@ -15,6 +15,12 @@
  * seed. Per line: mean ± SD over the seeds present. All lines: for each seed, the mean over the lines
  * the set has for that metric (only seeds present in every one of those lines), then mean ± SD over
  * those seeds. SD is the sample standard deviation (n - 1) and null with a single seed.
+ *
+ * Comparisons pair the split seeds: a difference (delta), the gap closed (gapInfo, gap) and the ranks
+ * compare two sets on the seeds both have, so a set with seed 0 only is compared with the other set's
+ * seed-0 value, not with its 3-seed mean. Only without a shared seed (or, for all lines, when the two
+ * cover different lines) is the difference of the means used. The Upper Bound is never paired: its seeds
+ * are random half-splits of the cells, not split seeds.
  */
 
 export class DataError extends Error {
@@ -47,6 +53,9 @@ function summarise(seedRows) {
 }
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Sets whose seeds are not the benchmark's split seeds (the Upper Bound: random half-splits of the cells). */
+const NOT_SPLIT_SEEDED = new Set(['upper_bound']);
 
 export class Scores {
   /**
@@ -172,38 +181,85 @@ export class Scores {
   }
 
   /**
-   * Ranks of the given sets on a metric: Map(set -> rank), 1 = best (direction from metrics.yaml),
-   * ties share a rank. Sets without a value are left out.
+   * Ranks of the given sets on a metric: Map(set -> rank), 1 = best (direction from metrics.yaml).
+   * A set's rank is 1 + the number of sets better than it, each pair compared on the split seeds both
+   * have (pairedDelta), so a seed-0-only run is ranked against the others' seed-0 values. With the same
+   * seeds everywhere this is the plain order of the means. Ties share a rank; sets without a value are
+   * left out.
    */
   rank(setIds, metric, line = 'all') {
     const lower = this.direction(metric) === 'lower';
-    const values = [];
-    for (const id of setIds) {
-      const v = this.value(id, line, metric);
-      if (v && isNumber(v.mean)) values.push([id, v.mean]);
-    }
+    const ids = setIds.filter((id) => isNumber(this.value(id, line, metric)?.mean));
     const out = new Map();
-    for (const [id, x] of values) out.set(id, 1 + values.filter(([, y]) => (lower ? y < x : y > x)).length);
+    for (const x of ids) {
+      let better = 0;
+      for (const y of ids) {
+        if (y === x) continue;
+        const d = this.pairedDelta(y, x, metric, line);
+        if (d && (lower ? d.mean < 0 : d.mean > 0)) better += 1;
+      }
+      out.set(x, 1 + better);
+    }
     return out;
   }
 
-  /** Difference of means set - ref (null if either is missing). */
-  delta(set, ref, metric, line = 'all') {
+  /**
+   * Difference set − ref on a metric, paired by split seed where possible.
+   * Seeds both have: per-seed differences, mean ± SD over them (SD only with > 1 seed). This is what
+   * makes a run with seed 0 only comparable with a run that has 3 seeds: it is compared with the
+   * other's seed-0 value, not with its 3-seed mean.
+   * Without shared seeds (or, for 'all', when the two cover different lines, or with the Upper Bound)
+   * the difference of the means is returned with paired: false.
+   * -> {mean, sd, nSeeds, seeds: [seed], paired, refAtSeeds, a, b, unpairedReason} or null
+   */
+  pairedDelta(set, ref, metric, line = 'all') {
     const a = this.value(set, line, metric);
     const b = this.value(ref, line, metric);
-    return a && b ? a.mean - b.mean : null;
+    if (!a || !b) return null;
+    const sameLines = line !== 'all' || (a.lines || []).join() === (b.lines || []).join();
+    const splitSeeds = !NOT_SPLIT_SEEDED.has(set) && !NOT_SPLIT_SEEDED.has(ref);
+    const refBySeed = new Map(b.seeds.map((s) => [s.seed, s.value]));
+    const common = splitSeeds ? a.seeds.filter((s) => refBySeed.has(s.seed)) : [];
+    if (sameLines && common.length) {
+      const diffs = common.map((s) => s.value - refBySeed.get(s.seed));
+      return {
+        mean: mean(diffs),
+        sd: sampleSd(diffs),
+        nSeeds: diffs.length,
+        seeds: common.map((s) => s.seed),
+        paired: true,
+        refAtSeeds: mean(common.map((s) => refBySeed.get(s.seed))),
+        a,
+        b,
+      };
+    }
+    return {
+      mean: a.mean - b.mean,
+      sd: null,
+      nSeeds: 0,
+      seeds: [],
+      paired: false,
+      refAtSeeds: b.mean,
+      a,
+      b,
+      unpairedReason: !splitSeeds ? 'the Upper Bound has no split seeds' : sameLines ? 'no shared seed' : 'different cell lines',
+    };
+  }
+
+  /** Difference set - ref, paired by split seed where possible (pairedDelta); null if either is missing. */
+  delta(set, ref, metric, line = 'all') {
+    const d = this.pairedDelta(set, ref, metric, line);
+    return d ? d.mean : null;
   }
 
   /**
-   * Share of the gap between a low reference (0) and a high reference (1) that the set closes:
-   * (set - low) / (high - low). Defaults: Train Mean and the Upper Bound. null if anything is missing.
-   */
-  /**
-   * Gap closed with the reason when it cannot be measured (used by the matrices, the KPI cards and the
-   * {{g:...}} macro, so they all agree). line = 'all': the means over the lines where the set, Train Mean
-   * and the Upper Bound all have values; a line id: that line only. Direction-aware by construction
+   * Gap closed with the reason when it cannot be measured (used by the matrices, the KPI cards, the
+   * details panels and the {{g:...}} macro, so they all agree). line = 'all': the means over the lines
+   * where the set, Train Mean and the Upper Bound all have values; a line id: that line only. On each
+   * line the set and Train Mean are taken on the split seeds both have (their own means if they share
+   * none); the Upper Bound is the mean over its own half-splits. Direction-aware by construction
    * ((model - TM) / (UB - TM) is positive when the model is better, whichever way the metric points).
-   * -> {value, lines, partial, s, tm, ub} or {value: null, reason}
+   * -> {value, lines, partial, paired, s, tm, ub} or {value: null, reason}
    */
   gapInfo(set, metric, line = 'all', low = 'train_mean', high = 'upper_bound') {
     const m = this.registry?.metric(metric);
@@ -230,20 +286,22 @@ export class Scores {
     if (!common.length) {
       return { value: null, reason: `The Upper Bound exists for ${ubLines.map(lineLabel).join(', ')} only, where this model has no value.` };
     }
-    const avg = (id) => mean(common.map((l) => this.value(id, l, metric).mean));
-    const sv = avg(set);
-    const tm = avg(low);
-    const ub = avg(high);
+    let paired = true;
+    const perLine = common.map((l) => {
+      const d = this.pairedDelta(set, low, metric, l);
+      if (!d.paired) paired = false;
+      return d.paired ? [d.refAtSeeds + d.mean, d.refAtSeeds] : [d.a.mean, d.b.mean];
+    });
+    const sv = mean(perLine.map(([s]) => s));
+    const tm = mean(perLine.map(([, t]) => t));
+    const ub = mean(common.map((l) => this.value(high, l, metric).mean));
     if (ub === tm) return { value: null, reason: 'Upper Bound equals Train Mean here, so the gap is not defined.' };
-    return { value: (sv - tm) / (ub - tm), lines: common, partial: common.length < setLines.length, s: sv, tm, ub };
+    return { value: (sv - tm) / (ub - tm), lines: common, partial: common.length < setLines.length, paired, s: sv, tm, ub };
   }
 
+  /** Gap closed as a number (gapInfo's value), or null when it cannot be measured. */
   gap(set, metric, line = 'all', low = 'train_mean', high = 'upper_bound') {
-    const s = this.value(set, line, metric);
-    const lo = this.value(low, line, metric);
-    const hi = this.value(high, line, metric);
-    if (!s || !lo || !hi || hi.mean === lo.mean) return null;
-    return (s.mean - lo.mean) / (hi.mean - lo.mean);
+    return this.gapInfo(set, metric, line, low, high).value;
   }
 }
 

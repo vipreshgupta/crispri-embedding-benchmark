@@ -417,23 +417,16 @@ function controlSection(ctx, scores, m, lines) {
   const rows = metrics.map((metric) => [
     ctx.ui.link({ type: 'metric', id: metric }, r.label(metric)),
     ...['all', ...lines].map((line) => {
-      const c = scores.value(m.id, line, metric);
-      const b = scores.value(m.base, line, metric);
-      if (!c || !b) return el('span', { class: 'dx-muted' }, ctx.format.dash);
-      const bySeed = new Map(b.seeds.map((s) => [s.seed, s.value]));
-      const common = c.seeds.filter((s) => bySeed.has(s.seed));
-      // the 4-line mean is paired only when both runs average the same lines
-      const sameLines = line !== 'all' || (c.lines || []).join() === (b.lines || []).join();
-      let d;
-      if (common.length && sameLines) {
-        d = mean(common.map((s) => s.value - bySeed.get(s.seed)));
-        common.forEach((s) => seedsUsed.add(s.seed));
+      // paired by split seed; the 4-line mean only when both runs average the same lines (core/data.js)
+      const d = scores.pairedDelta(m.id, m.base, metric, line);
+      if (!d) return el('span', { class: 'dx-muted' }, ctx.format.dash);
+      if (d.paired) {
+        d.seeds.forEach((s) => seedsUsed.add(s));
         paired += 1;
       } else {
-        d = c.mean - b.mean;
         unpaired += 1;
       }
-      const node = diffNode(ctx, metric, d);
+      const node = diffNode(ctx, metric, d.mean);
       return { node, cls: line === 'all' ? 'dx-col-all' : '' };
     }),
   ]);
@@ -777,11 +770,12 @@ registerDetails('cell', async (box, e, ctx) => {
       if (!rv) continue;
       const refCell = valueNode(ctx, rv, metric, { compact: true });
       bindCell(ctx, refCell, ref, metric, line);
-      refRows.push([el('span', { class: 'dx-ref-name' }, dot(ctx, ref), r.label(ref)), refCell, diffNode(ctx, metric, v.mean - rv.mean)]);
+      const diff = scores.delta(set, ref, metric, line); // paired by split seed (not with the Upper Bound)
+      refRows.push([el('span', { class: 'dx-ref-name' }, dot(ctx, ref), r.label(ref)), refCell, diffNode(ctx, metric, diff)]);
     }
     const gap = set !== TRAIN_MEAN && set !== UPPER_BOUND ? scores.gap(set, metric, line, TRAIN_MEAN, UPPER_BOUND) : null;
     if (refRows.length) {
-      box.append(dsec('Compared with', 'Difference of means: this result minus the reference. Green = this result is better.',
+      box.append(dsec('Compared with', 'This result minus the reference, on the split seeds both have (the Upper Bound: its mean over its half-splits). Green = this result is better.',
         table(['Reference', 'Value', 'Difference'], refRows),
         isNum(gap) ? gapBar(ctx, gap, set) : null));
     }

@@ -296,8 +296,8 @@ function blockData(ctx, scores, opt, metricId, models) {
       if (!v) continue;
       gMin = Math.min(gMin, good(v.mean));
       gMax = Math.max(gMax, good(v.mean));
-      const tm = scores.value(TRAIN_MEAN, l.id, metricId);
-      if (tm) dMax = Math.max(dMax, Math.abs(v.mean - tm.mean));
+      const dl = scores.delta(id, TRAIN_MEAN, metricId, l.id); // paired by split seed
+      if (isNum(dl)) dMax = Math.max(dMax, Math.abs(dl));
     }
   }
 
@@ -590,8 +590,7 @@ function fillCell(ctx, scores, d, td, model, isRef, line, v, colour) {
     text = isRef ? `(${rank})` : String(rank);
     fill = isRef ? refFill(ctx, colour) : colours.shade(colour, 0.1 + 0.85 * d.rankT(rank, n));
   } else if (view === 'delta') {
-    const tm = scores.value(TRAIN_MEAN, line, d.metric.id);
-    const delta = tm ? v.mean - tm.mean : null;
+    const delta = scores.delta(model.id, TRAIN_MEAN, d.metric.id, line); // paired by split seed
     text = isNum(delta) ? format.signed(delta, format.digits(d.metric.id)) : format.dash;
     fill = isRef ? refFill(ctx, colour) : (isNum(delta) ? colours.diverging(d.deltaS(delta)) : colours.token('--surface-2'));
   } else {
@@ -612,11 +611,10 @@ function refFill(ctx, colour) {
 /** Rank of a main row, or the rank a reference row would take among the main rows. */
 function rankOf(scores, d, id, line, isRef, v) {
   if (!isRef) return d.ranks.get(line)?.get(id) ?? null;
-  const g = d.good(v.mean);
-  let better = 0;
+  let better = 0; // main rows better than this reference, each compared on the split seeds both have
   for (const other of d.mainIds) {
-    const o = scores.value(other, line, d.metric.id);
-    if (o && d.good(o.mean) > g) better += 1;
+    const diff = scores.pairedDelta(other, id, d.metric.id, line);
+    if (diff && d.good(diff.mean) > 0) better += 1;
   }
   return better + 1;
 }
