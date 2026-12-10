@@ -1,16 +1,30 @@
-## 10 Dec 2026 - real response as a scanpy-style delta
+## 10 Dec 2026 - real response from all cells, paired comparisons
 
 - **New real response for the alignment pages.** The real response of a knockdown is now computed the
-  scanpy way: every cell scaled to 10,000 counts and log1p-transformed, then the mean over the knockdown's
-  cells minus the mean over the control cells (before: the log-ratio of the mean counts, pseudocount 0.1).
-  It is used for every alignment measure, the UMAP explorer (response map, response groups and response
-  strength), the DepMap response-strength analysis, the results by response strength and group, and
-  alignment vs prediction. The alignment values change little (median 0.004, at most 0.036, on held-out CCA
-  and CKA); the leading single embedding of every measure in every line stays the same (among all spaces,
-  only K562's TSI changes leader: the Procrustes fusion now just passes DepMap), while some neighbours in
-  the middle of a ranking swap places. The response groups are recomputed (similar biology, other names and sizes), and DepMap's
-  correlation with response strength is a little stronger (Spearman −0.45 to −0.60). The prediction
-  results and the mean-trained heads do not change.
+  scanpy way: every cell scaled to 10,000 counts and log1p-transformed, then the mean over all the
+  knockdown's cells minus the mean over all control cells (before: the log-ratio of the mean counts of the
+  same cells, pseudocount 0.1). It is used for every alignment measure, the UMAP explorer (response map,
+  response groups and response strength), the DepMap response-strength analysis, the results by response
+  strength and group, and alignment vs prediction. The alignment values change little (median 0.005, at
+  most 0.052, on held-out CCA); the leading space of every measure in every line stays the same, among the
+  single embeddings and among all twelve spaces, while some spaces further down a ranking swap places.
+  The response groups are recomputed (similar biology, other names and sizes), and DepMap's correlation
+  with response strength is a little stronger (Spearman −0.45 to −0.60, before −0.41 to −0.59). The
+  prediction results and the mean-trained heads do not change. A first version of this update, online for
+  a few hours, averaged only the evaluation cells (at most 50 per knockdown and 4,000 controls); its
+  values differ from the final ones by at most 0.023.
+- **Differences and ranks paired by split seed.** Every difference between two models (the "Compared
+  with", "vs Train Mean" and "vs Best single" rows, the "Δ Train Mean" view of the matrices, the bar
+  charts and the numbers in the texts and cards), every rank and the gap closed now compare the two on the
+  split seeds both have. Before, a value that exists for seed 0 only - every DE score of the embeddings and
+  fusions, for example - was set against the other model's mean over three seeds. The Upper Bound is never
+  paired: its three values come from half-splits of the cells, not from split seeds.
+- **Texts corrected**: the statistics details ([[page:reference/computation|How it is computed]]) describe
+  the pairing; the two combined scores exist on all three seeds for the three baselines (seed 0 only for
+  the embeddings and fusions); gated fusion stays close to uniform because of its small steps, yet orders
+  the embeddings the same way in all four lines (STRING highest, HyenaDNA among the lowest); the UMAP
+  caveats give the number of GO terms tested (640 to 777 per line, not thousands); the exact details list
+  the five forms of the real response and which cells each uses.
 
 ## 9 Dec 2026 - SNF corrected, exact details
 
