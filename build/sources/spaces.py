@@ -2,8 +2,8 @@
 
 Per cell line, on the knockdowns whose gene has all nine fusion embeddings (the alignment gene set):
 
-* ``response``: log-ratio of the knockdown's pseudobulk to the control pseudobulk over the gene panel
-  (pseudocount 0.1), the knockdown targets' own columns removed, centred, PCA 50 - the same response
+* ``response``: mean log1p(CP10k) of the knockdown's cells minus that of the control cells over the gene
+  panel (build/delta.py), the knockdown targets' own columns removed, centred, PCA 50 - the same response
   table as the alignment analysis;
 * the nine fusion embeddings: z-score + PCA 50 (+ balance), fitted on these knockdowns
   (``embpy_repro.genetic.fusion.views.build_viewset``);
@@ -11,7 +11,7 @@ Per cell line, on the knockdowns whose gene has all nine fusion embeddings (the 
   (ridge as most often chosen in the fusion runs), Procrustes onto STRING;
 * UMAP: ``embpy.tl.compute_umap`` on the L2-normalised rows (cosine geometry), 15 neighbours;
 * neighbours: ``embpy.tl.nearest_neighbors_table``, cosine, k = 10 (self excluded);
-* per gene: response strength (log of the L2 norm of the uncentred log-ratio), response group (k-means,
+* per gene: response strength (log of the L2 norm of the uncentred delta), response group (k-means,
   k = 20, on the L2-normalised response; silhouette per group), DepMap mean gene effect, number of cells.
 
 Run: ``python -m build.sources.spaces [line ...]`` from the repository root (embpy environment).
@@ -53,7 +53,7 @@ def build_line(line: dict, views: dict[str, pd.DataFrame]) -> dict:
     from sklearn.cluster import KMeans
     from sklearn.metrics import silhouette_samples
 
-    from embpy_repro.genetic.emission import log_ratio_targets
+    from build import delta
     from embpy_repro.genetic.fusion import fusers
     from embpy_repro.genetic.fusion.views import build_viewset
 
@@ -65,12 +65,8 @@ def build_line(line: dict, views: dict[str, pd.DataFrame]) -> dict:
     genes = sorted(perts.intersection(*[set(t.index) for t in views.values()]))
     pos = {p: i for i, p in enumerate(ids)}
 
-    # response table and strength
-    ctrl = z["means"][pos[control]].astype(np.float64)
-    M = z["means"][[pos[g] for g in genes]].astype(np.float64)
-    panel = [str(g) for g in z["genes"]]
-    keep = np.array([g not in perts for g in panel])
-    y = log_ratio_targets(M, ctrl, float(cfg["pseudocount"]))[:, keep]
+    # response table (scanpy-way delta, build/delta.py) and strength
+    y = delta.response(line, genes)
     strength = np.log(np.linalg.norm(y, axis=1))
     yc = y - y.mean(axis=0)
     u, s, _vt = np.linalg.svd(yc, full_matrices=False)
@@ -131,7 +127,8 @@ def build_line(line: dict, views: dict[str, pd.DataFrame]) -> dict:
         "depmap_mean": dep, "n_cells": n_cells,
         "method": {"umap": "embpy.tl.compute_umap (scanpy), L2-normalised rows, n_neighbors 15",
                    "neighbours": "embpy.tl.nearest_neighbors_table, cosine", "groups": f"k-means k={kk}",
-                   "preprocess": cfg["preprocess"], "pseudocount": cfg["pseudocount"]},
+                   "preprocess": cfg["preprocess"],
+                   "response": "mean log1p(CP10k) of the knockdown's cells minus the control cells'"},
     }
 
 

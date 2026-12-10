@@ -9,15 +9,15 @@ Per cell line, on the knockdowns whose gene has all nine fusion embeddings (the 
 
 1. ``rho``: Spearman correlation between DepMap's mean gene effect (mean of the z-scored effects over its
    cell lines; negative = more essential than a line's average gene) and the response strength = L2 norm
-   of the knockdown's log-ratio to the control pseudobulk over the gene panel (pseudocount from
-   build/config.yaml, knockdown target columns removed, not centred);
+   of the knockdown's delta (mean log1p(CP10k) of its cells minus the control cells', build/delta.py) over
+   the gene panel (knockdown target columns removed, not centred);
 2. ``cv``: how well each of the nine embeddings predicts log response strength. Ridge regression on the
    embedding as the fusion sees it (z-score + PCA 50 + balance, ``build_viewset`` fitted on the line's
    knockdowns), k-fold cross-validation with the same folds for every embedding; the value is the Spearman
    correlation between the out-of-fold predictions and the truth;
 3. ``halves``: QSI, TSI and shared neighbours (``embpy.tl.alignment`` through
    ``embpy_repro.analysis.unsupervised.compare_embeddings``, cosine distance) of STRING and DepMap against
-   the real response (centred log-ratio, PCA 50) on all knockdowns, the stronger half (strength >= median)
+   the real response (centred delta, PCA 50) on all knockdowns, the stronger half (strength >= median)
    and the weaker half. Embeddings and response are fitted on all the line's knockdowns and then subset, so
    the "all" values are those of docs/data/alignment.json (checked at the end of a run).
 
@@ -86,26 +86,18 @@ def load_views(cfg: dict) -> dict[str, pd.DataFrame]:
 
 
 def line_inputs(line: dict, views: dict[str, pd.DataFrame], cfg: dict, st: dict):
-    """Genes, response table (centred log-ratio, PCA) and response strength of one line.
+    """Genes, response table (centred delta, PCA) and response strength of one line.
 
     Same definitions as the alignment analysis and build/sources/spaces.py.
     """
-    from embpy_repro.genetic.emission import log_ratio_targets
+    from build import delta
 
     with np.load(common.line_dir(line) / "singlecell" / "means.npz", allow_pickle=False) as z:
         ids = [str(x) for x in z["mean_ids"]]
-        control = str(z["control_id"])
-        perts = set(ids) - {control}
-        # every view has the same genes (load_views): the line's knockdowns with all nine embeddings
-        genes = sorted(perts.intersection(next(iter(views.values())).index))
-        pos = {p: i for i, p in enumerate(ids)}
-        means = z["means"]
-        ctrl = means[pos[control]].astype(np.float64)
-        M = means[[pos[g] for g in genes]].astype(np.float64)
-        keep = np.array([str(g) not in perts for g in z["genes"]])  # the knockdown targets' columns removed
-        del means
-    y = log_ratio_targets(M, ctrl, float(cfg["pseudocount"]))[:, keep]
-    del M
+        perts = set(ids) - {str(z["control_id"])}
+    # every view has the same genes (load_views): the line's knockdowns with all nine embeddings
+    genes = sorted(perts.intersection(next(iter(views.values())).index))
+    y = delta.response(line, genes)  # scanpy-way delta, the knockdown targets' columns removed
     strength = np.linalg.norm(y, axis=1)
     y -= y.mean(axis=0)
     u, s, _vt = np.linalg.svd(y, full_matrices=False)
@@ -198,13 +190,13 @@ def build_line(line: dict, views: dict[str, pd.DataFrame], cfg: dict, st: dict) 
 def method(cfg: dict, st: dict, n_effect_columns: int) -> dict:
     from embpy_repro.analysis.unsupervised import MUTUAL_KNN_K  # the k compare_embeddings uses
 
-    pc = cfg["pseudocount"]
     pre = cfg["preprocess"]
     return {
         "summary": "Is DepMap's lead on the global alignment measures explained by response strength? Real "
                    "data only: no predictions and no train/test split.",
         "genes": "Per cell line, its knockdowns whose gene has all nine fusion embeddings (the alignment gene set).",
-        "strength": f"Response strength: L2 norm of log((pseudobulk + {pc}) / (control pseudobulk + {pc})) over the "
+        "strength": "Response strength: L2 norm of the delta (each cell normalised to 10,000 counts and "
+                    "log1p-transformed; mean over the knockdown's cells minus the mean over the control cells) over the "
                     "screen's gene panel, the columns of the knocked-down genes removed, not centred.",
         "rho": f"Spearman correlation between DepMap's mean gene effect (mean over its {n_effect_columns:,} cell "
                "lines; more negative = more essential) and the response strength.",
@@ -213,7 +205,7 @@ def method(cfg: dict, st: dict, n_effect_columns: int) -> dict:
               f"(the same random folds for every embedding, seed {st['cv_seed']}); penalty {st['cv_alpha']:g} x "
               "number of training knockdowns; value = Spearman correlation between the out-of-fold predictions "
               "and the truth.",
-        "halves": "QSI, TSI and shared neighbours between the embedding and the real response (centred log-ratio, "
+        "halves": "QSI, TSI and shared neighbours between the embedding and the real response (centred delta, "
                   f"PCA {st['response_pcs']}), on all knockdowns ('all'), the stronger half ('strong': strength >= "
                   "median) and the weaker half ('weak'). Embeddings and response are fitted on all knockdowns, "
                   "then subset; the 'all' values equal the alignment page's.",
@@ -226,7 +218,7 @@ def method(cfg: dict, st: dict, n_effect_columns: int) -> dict:
         "cv_alpha": st["cv_alpha"],
         "cv_seed": st["cv_seed"],
         "preprocess": pre,
-        "pseudocount": pc,
+        "response_form": "log1p(CP10k) mean minus control mean",
         "response_pcs": st["response_pcs"],
         "software": "embpy_repro.genetic.fusion.views.build_viewset (preprocessing); embpy.tl.alignment through "
                     "embpy_repro.analysis.unsupervised.compare_embeddings (QSI, TSI, shared neighbours); "

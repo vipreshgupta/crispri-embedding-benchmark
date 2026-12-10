@@ -46,6 +46,8 @@ python -m build.sources.ceiling [line ...]          # heavy: Cell Eval 2 data ce
 python -m build.sources.spaces [line ...]           # heavy: UMAPs + neighbours (minutes per line)
 python -m build.sources.spaces --names-only [line]  # only (re)name the response groups by GO term
 python -m build.sources.depmap_strength [line ...]  # moderately heavy, one line at a time
+# the real response of the alignment sources (scanpy-way delta) comes from build/delta.py,
+# cached in build/cache/delta/<line>.npz (delete a file to recompute that line)
 
 # checks
 python tests/check_data.py                # numbers on the site vs the result files

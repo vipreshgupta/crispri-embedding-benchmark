@@ -144,7 +144,6 @@ def chance_levels(n_genes: dict[str, int], views: pd.DataFrame, metrics: list[st
 def method(cfg: dict, n_genes: dict[str, int], n_pairs: int, metrics: list[str]) -> dict:
     """Everything needed to read the numbers (shown in the site's details panels)."""
     a = ANALYSIS
-    pc = cfg["pseudocount"]
     pre = cfg["preprocess"]
     per_line = ", ".join(f"{line['label']} {n_genes[line['id']]:,}" for line in common.lines()
                          if line["id"] in n_genes)
@@ -158,8 +157,9 @@ def method(cfg: dict, n_genes: dict[str, int], n_pairs: int, metrics: list[str])
                    "knockdown responses. Real data only: no predictions and no train/test split.",
         "genes": f"Per cell line, its knockdowns whose gene has all nine fusion embeddings ({per_line}). "
                  f"Embedding vs embedding: the {n_pairs:,} genes (union of the four screens) with all nine.",
-        "response": f"log((pseudobulk + {pc}) / (control pseudobulk + {pc})) over the screen's gene panel, "
-                    f"the columns of the knocked-down genes removed, centred over the knockdowns, PCA to "
+        "response": "Delta the scanpy way: each cell normalised to 10,000 counts and log1p-transformed, then the "
+                    "mean over the knockdown's cells minus the mean over the control cells, over the screen's "
+                    f"gene panel (build/delta.py), the columns of the knocked-down genes removed, centred over the knockdowns, PCA to "
                     f"{a['response_pcs']} dimensions.",
         "embeddings": f"Each embedding z-scored and reduced to {pre['pca']} dimensions by PCA, then divided by "
                       "its root-mean-square row norm (embpy_repro.genetic.fusion.views.build_viewset), fitted "
@@ -200,7 +200,7 @@ def method(cfg: dict, n_genes: dict[str, int], n_pairs: int, metrics: list[str])
         "tsi_method": a["tsi_method"],
         "qsi_samples": a["qsi_samples"],
         "preprocess": pre,
-        "pseudocount": pc,
+        "response_form": "log1p(CP10k) mean minus control mean",
         "software": "embpy.tl.alignment: TSI, QSI, linear CKA and mutual kNN (embpy main, through "
                     "embpy_repro.analysis.unsupervised.compare_embeddings); Procrustes similarity and held-out "
                     "CCA (procrustes_similarity and cca_sharing, embpy branch feat/alignment-sharing).",

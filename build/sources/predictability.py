@@ -9,7 +9,7 @@ left out of that set's numbers (there are none in this gene set for the default 
 Per line, for each of ``SETS`` and each of ``METRICS``:
 
 * ``quartiles``: response-strength quartiles (Q1 = weakest; strength = log of the L2 norm of the knockdown's
-  log-ratio response, from spaces.json): mean per-knockdown value, n, and the paired difference to Train Mean
+  delta response, from spaces.json): mean per-knockdown value, n, and the paired difference to Train Mean
   (mean of value − Train Mean over the knockdowns both have) with a 95% percentile bootstrap interval
   (``embpy_repro.prediction.stratify.bootstrap_mean_ci``, 2,000 resamples, fixed seed);
 * ``groups``: the same per response group (k-means groups of the real responses, with their GO names);
@@ -143,7 +143,7 @@ def build() -> list[str]:
                      "response groups and strengths are defined; n_genes of n_knockdowns per line.",
             "values": "Per-knockdown values are means over the split seeds (knockdowns/<line>.json). Knockdowns a set "
                       "predicted with the Train Mean fallback are left out of that set (excluded_fallback).",
-            "strength": "Response strength = log of the L2 norm of the knockdown's log-ratio response to control "
+            "strength": "Response strength = log of the L2 norm of the knockdown's delta (log1p(CP10k) mean minus control) "
                         "(spaces.json). Quartiles over the line's gene set; Q1 = weakest.",
             "groups": "Response groups = k-means (k = 20) of the L2-normalised real responses (spaces.json), named by "
                       "the most enriched GO term when clear (go_clear: p < 1e-4 with >= 3 genes).",
