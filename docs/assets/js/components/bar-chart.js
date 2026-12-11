@@ -737,7 +737,7 @@ async function renderDepmap(root, block, ctx) {
         '. Negative: knockdowns of more essential genes have stronger responses.'));
     }
     notes.push(el('div', { class: 'chx-note' },
-      `Ridge regression from each embedding to log response strength, ${d.method?.cv_folds ?? 5}-fold cross-validation (the same folds for every embedding); value = Spearman ρ of the out-of-fold predictions. 0 = no predictive information.`));
+      `Ridge regression from each embedding to the rank of the response strength (noise removed), ${d.method?.cv_folds ?? 5}-fold cross-validation (the same folds for every embedding); value = Spearman ρ of the out-of-fold predictions. 0 = no predictive information.`));
     const keys = view === 'overall' ? markKeys(ctx, [{ kind: 'dotmark', label: 'single lines' }]) : null;
     if (keys) {
       // the "single lines" key uses the same circle as the chart

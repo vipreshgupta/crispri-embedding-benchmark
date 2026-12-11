@@ -59,9 +59,9 @@ const COLOURINGS = [
   },
   {
     value: 'strength', label: 'Response strength',
-    info: "**Response strength**: the log of the length of the knockdown's delta vector (mean log-normalised "
-      + 'expression of its cells minus that of the control cells, over the gene panel). Light: weak response, '
-      + 'dark: strong response.',
+    info: "**Response strength**: the length of the knockdown's delta vector (mean log-normalised expression of "
+      + 'its cells minus that of the control cells, over the gene panel) with its expected sampling noise removed; '
+      + '0 = no response above the noise. Colour by rank. Light: weak response, dark: strong response.',
   },
   {
     value: 'depmap', label: 'DepMap mean gene effect',

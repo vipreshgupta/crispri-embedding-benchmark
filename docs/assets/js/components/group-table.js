@@ -176,7 +176,7 @@ registerComponent('group-table', {
         const body = ui.el('tbody');
         for (const q of L.quartiles) {
           const head = ui.el('span', {}, q.label);
-          ui.bind(head, null, { title: `${q.label}, ${lineLabel}`, subtitle: 'Response-strength quartile', rows: [['Strength (log norm)', `${format.num(q.lo, 2)} to ${format.num(q.hi, 2)}`], ['Knockdowns', format.int(q.n)]], note: file.method?.strength });
+          ui.bind(head, null, { title: `${q.label}, ${lineLabel}`, subtitle: 'Response-strength quartile', rows: [['Strength (noise removed)', `${format.num(q.lo, 2)} to ${format.num(q.hi, 2)}`], ['Knockdowns', format.int(q.n)]], note: file.method?.strength });
           const tr = ui.el('tr', {}, ui.el('th', { scope: 'row' }, head),
             ui.el('td', { class: 'an-num' }, `${format.num(q.lo, 2)}–${format.num(q.hi, 2)}`),
             ui.el('td', { class: 'an-num' }, format.int(q.n)),
@@ -186,7 +186,7 @@ registerComponent('group-table', {
         }
         parts.push(ui.el('h4', { class: 'an-section-title' }, `By response strength (${lineLabel})`),
           ui.el('div', { class: 'bk-scroll' }, ui.el('table', { class: 'an-table', 'aria-label': 'By response-strength quartile' },
-            header(ctx, 'Quartile', sets, m, [['Strength', 'log norm'], ['n', null]]), body)));
+            header(ctx, 'Quartile', sets, m, [['Strength', 'noise removed'], ['n', null]]), body)));
         const rhoTm = L.rho?.[`${ref}:${m}`];
         const rhoGain = L.rho?.[`${st.sort}-gain:${m}`];
         if (rhoTm) {

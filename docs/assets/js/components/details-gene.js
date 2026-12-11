@@ -152,7 +152,7 @@ registerDetails('gene', async (box, e, ctx) => {
     const pct = n > 1 ? Math.round((100 * below) / (n - 1)) : 100;
     const grp = sp.groups.find((g) => g.id === sp.group[si]);
     facts.push(
-      ['Response strength', el('span', {}, ctx.format.num(sp.strength[si], 3), el('span', { class: 'sub' }, ` log · ${ordinal(pct)} percentile of ${ctx.format.int(n)}`))],
+      ['Response strength', el('span', {}, ctx.format.num(sp.strength[si], 3), el('span', { class: 'sub' }, ` noise removed${isNum(sp.strength_noise?.[si]) ? ` (raw ${ctx.format.num(sp.strength_raw[si], 3)}, noise ${ctx.format.num(sp.strength_noise[si], 3)})` : ''} · ${ordinal(pct)} percentile of ${ctx.format.int(n)}`))],
       ['Response group', grp ? el('span', {}, grp.go_clear ? grp.name : 'No clear GO theme',
         el('span', { class: 'sub' }, ` · group ${grp.id + 1}, ${ctx.format.int(grp.size)} knockdowns`)) : null],
       ['DepMap mean effect', isNum(sp.depmap_mean?.[si]) ? el('span', {}, ctx.format.signed(sp.depmap_mean[si], 3),

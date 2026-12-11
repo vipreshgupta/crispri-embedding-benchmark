@@ -312,7 +312,7 @@ registerComponent('gene-explorer', {
         if (isNum(s)) {
           const below = sp.strength.filter((x) => isNum(x) && x < s).length;
           const n = sp.strength.filter(isNum).length;
-          strength = { pct: Math.round((100 * below) / Math.max(1, n - 1)), value: s, n };
+          strength = { pct: Math.round((100 * below) / Math.max(1, n - 1)), value: s, n, raw: sp.strength_raw?.[si], noise: sp.strength_noise?.[si] };
         }
         const gid = sp.group?.[si];
         group = (sp.groups || []).find((g) => g.id === gid) || null;
@@ -329,9 +329,9 @@ registerComponent('gene-explorer', {
           stat('Test fold', foldText.length ? h('span', { class: 'gx-folds' }, foldText.map((t) => h('span', {}, t))) : f.dash,
             null, { title: 'Test fold per seed', note: 'In each split seed the knockdown is tested once, in one of the outer folds; every model is trained on the other folds.' }),
           stat('Response strength', strength ? `${ordinal(strength.pct)} percentile` : f.dash,
-            strength ? `log strength ${f.num(strength.value, 2)}` : 'not in the UMAP set',
+            strength ? `strength ${f.num(strength.value, 2)} above noise` : 'not in the UMAP set',
             strength
-              ? { title: 'Response strength', rows: [['Log strength', f.num(strength.value, 3)], ['Percentile', `${ordinal(strength.pct)} of ${f.int(strength.n)}`]], note: 'How strongly the knockdown changes the cells, ranked among the knockdowns of the UMAP set in this line.' }
+              ? { title: 'Response strength', rows: [['Strength (noise removed)', f.num(strength.value, 3)], ['Raw length', f.num(strength.raw, 3)], ['Noise level', f.num(strength.noise, 3)], ['Percentile', `${ordinal(strength.pct)} of ${f.int(strength.n)}`]], note: 'How strongly the knockdown changes the cells: the length of its delta with the expected sampling noise removed (0 = no response above the noise), ranked among the knockdowns of the UMAP set in this line.' }
               : { title: 'Response strength', note: notInSet }),
           stat('Response group',
             group ? (group.go_clear === false ? 'No clear GO theme' : group.name) : f.dash,

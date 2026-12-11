@@ -8,17 +8,19 @@ change the cells", and DepMap's essentiality signal encodes exactly that.
 Per cell line, on the knockdowns whose gene has all nine fusion embeddings (the alignment gene set):
 
 1. ``rho``: Spearman correlation between DepMap's mean gene effect (mean of the z-scored effects over its
-   cell lines; negative = more essential than a line's average gene) and the response strength = L2 norm
+   cell lines; negative = more essential than a line's average gene) and the response strength: the length
    of the knockdown's delta (mean log1p(CP10k) of its cells minus the control cells', build/delta.py) over
-   the gene panel (knockdown target columns removed, not centred);
-2. ``cv``: how well each of the nine embeddings predicts log response strength. Ridge regression on the
+   the gene panel (knockdown target columns removed, not centred) with its expected sampling noise removed
+   (``build.delta.strength``, "corrected"; 10 Dec 2026, audit B2: the raw length of weak knockdowns is
+   mostly noise);
+2. ``cv``: how well each of the nine embeddings predicts the response strength. Ridge regression on the
    embedding as the fusion sees it (z-score + PCA 50 + balance, ``build_viewset`` fitted on the line's
-   knockdowns), k-fold cross-validation with the same folds for every embedding; the value is the Spearman
-   correlation between the out-of-fold predictions and the truth;
-3. ``halves``: QSI, TSI and shared neighbours (``embpy.tl.alignment`` through
-   ``embpy_repro.analysis.unsupervised.compare_embeddings``, cosine distance) of STRING and DepMap against
-   the real response (centred delta, PCA 50) on all knockdowns, the stronger half (strength >= median)
-   and the weaker half. Embeddings and response are fitted on all the line's knockdowns and then subset, so
+   knockdowns) to the strength's rank (scaled to 0-1; ranks because the corrected strength can be 0, and the
+   score is a rank correlation), k-fold cross-validation with the same folds for every embedding; the value
+   is the Spearman correlation between the out-of-fold predictions and the truth;
+3. ``halves``: QSI, TSI and shared neighbours (``embpy.tl.alignment`` called directly, TSI and QSI exact,
+   cosine distance) of STRING and DepMap against the real response (centred delta, PCA 50) on all
+   knockdowns, the stronger half (strength >= median) and the weaker half. Embeddings and response are fitted on all the line's knockdowns and then subset, so
    the "all" values are those of docs/data/alignment.json (checked at the end of a run).
 
 Run: ``python -m build.sources.depmap_strength [line ...]`` from the repository root (embpy environment).
@@ -34,7 +36,7 @@ import time
 
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
+from scipy.stats import rankdata, spearmanr
 
 from build import common
 
@@ -50,8 +52,7 @@ DEFAULTS = {
     "halves_views": ["string_functional", "depmap_1178"],  # views compared with the response on the halves
     "halves_metrics": ["qsi", "tsi", "mutual_knn"],
     "distance": "cosine",                                  # inside the alignment measures
-    "max_n": 3000,                                         # compare_embeddings subsample cap (never reached)
-    "seed": 0,                                             # seed of compare_embeddings (subsample, QSI sampling)
+    "k": 10,                                               # neighbours of shared neighbours (as alignment.json)
     "response_pcs": 50,                                    # PCA dimensions of the response table
 }
 HALVES = ("all", "strong", "weak")
@@ -98,7 +99,7 @@ def line_inputs(line: dict, views: dict[str, pd.DataFrame], cfg: dict, st: dict)
     # every view has the same genes (load_views): the line's knockdowns with all nine embeddings
     genes = sorted(perts.intersection(next(iter(views.values())).index))
     y = delta.response(line, genes)  # scanpy-way delta, the knockdown targets' columns removed
-    strength = np.linalg.norm(y, axis=1)
+    strength = delta.strength(line, genes)["corrected"]
     y -= y.mean(axis=0)
     u, s, _vt = np.linalg.svd(y, full_matrices=False)
     pcs = int(st["response_pcs"])
@@ -142,28 +143,23 @@ def halves_rows(line_id: str, pre: dict[str, np.ndarray], response: np.ndarray, 
                 genes: list[str], st: dict, view_models: dict[str, str]) -> list[dict]:
     """QSI / TSI / shared neighbours of the chosen views vs the response on all, strong and weak knockdowns.
 
-    One ``compare_embeddings`` call per view and subset: each pair's value does not depend on the other
-    tables of a call (deterministic TSI, seeded QSI sampling) as long as no gene is dropped as invalid.
+    ``embpy.tl.alignment`` called directly, TSI and QSI exact, as in the alignment analysis (alignment.json).
     """
-    from embpy_repro.analysis.unsupervised import compare_embeddings
+    from embpy.tl import alignment as ea
 
+    d, k = st["distance"], int(st["k"])
+    measure = {"qsi": lambda X, Y: ea.qsi(X, Y, metric=d, method="exact"),
+               "tsi": lambda X, Y: ea.tsi(X, Y, metric=d, method="exact"),
+               "mutual_knn": lambda X, Y: ea.mutual_knn(X, Y, k=k, metric=d)}
     med = float(np.median(strength))
     masks = {"all": np.ones(len(genes), dtype=bool), "strong": strength >= med, "weak": strength < med}
     rows = []
     for half in HALVES:
         m = masks[half]
-        sub = [g for g, keep in zip(genes, m) if keep]
-        R = pd.DataFrame(response[m], index=sub)
         for view in st["halves_views"]:
-            res = compare_embeddings({"embedding": pd.DataFrame(pre[view][m], index=sub), "response": R},
-                                     metrics=tuple(st["halves_metrics"]), distance=st["distance"],
-                                     max_n=int(st["max_n"]), seed=int(st["seed"]))
-            for metric, df in res.items():
-                if df.attrs["n"] != len(sub) or df.attrs["n_invalid"]:
-                    print(f"  warning {line_id} {half} {view}: {df.attrs['n']} of {len(sub)} genes used "
-                          f"({df.attrs['n_invalid']} invalid)", flush=True)
+            for metric in st["halves_metrics"]:
                 rows.append({"line": line_id, "half": half, "metric": metric, "model": view_models[view],
-                             "value": float(df.loc["embedding", "response"]), "n": int(df.attrs["n"])})
+                             "value": float(measure[metric](pre[view][m], response[m])), "n": int(m.sum())})
     return rows
 
 
@@ -174,9 +170,8 @@ def build_line(line: dict, views: dict[str, pd.DataFrame], cfg: dict, st: dict) 
     effect = views[st["effect_view"]].loc[genes].astype(np.float64).mean(axis=1).to_numpy()
     rho = float(spearmanr(effect, strength).statistic)
     pre = preprocessed(views, genes, cfg)
-    log_strength = np.log(strength)
-    cv = {view_models[v]: cv_spearman(X, log_strength, int(st["cv_folds"]), float(st["cv_alpha"]),
-                                      int(st["cv_seed"]))
+    rank = rankdata(strength) / len(strength)  # the corrected strength can be 0: ridge to its rank
+    cv = {view_models[v]: cv_spearman(X, rank, int(st["cv_folds"]), float(st["cv_alpha"]), int(st["cv_seed"]))
           for v, X in pre.items()}
     halves = halves_rows(line["id"], pre, response, strength, genes, st, view_models)
     del pre, response
@@ -188,41 +183,39 @@ def build_line(line: dict, views: dict[str, pd.DataFrame], cfg: dict, st: dict) 
 
 # ---------------------------------------------------------------------------------------------- output
 def method(cfg: dict, st: dict, n_effect_columns: int) -> dict:
-    from embpy_repro.analysis.unsupervised import MUTUAL_KNN_K  # the k compare_embeddings uses
-
     pre = cfg["preprocess"]
     return {
         "summary": "Is DepMap's lead on the global alignment measures explained by response strength? Real "
                    "data only: no predictions and no train/test split.",
         "genes": "Per cell line, its knockdowns whose gene has all nine fusion embeddings (the alignment gene set).",
-        "strength": "Response strength: L2 norm of the delta (each cell normalised to 10,000 counts and "
+        "strength": "Response strength: length of the delta (each cell normalised to 10,000 counts and "
                     "log1p-transformed; mean over the knockdown's cells minus the mean over the control cells) over the "
-                    "screen's gene panel, the columns of the knocked-down genes removed, not centred.",
+                    "screen's gene panel, the columns of the knocked-down genes removed, not centred, with its expected "
+                    "sampling noise removed: sqrt(max(||delta||^2 - noise^2, 0)), noise^2 = sum over genes of the "
+                    "knockdown's and the control cells' variance / number of cells. 0 = no response above the noise.",
         "rho": f"Spearman correlation between DepMap's mean gene effect (mean over its {n_effect_columns:,} cell "
                "lines; more negative = more essential) and the response strength.",
         "cv": f"For each embedding: ridge regression from the embedding (z-score + PCA {pre['pca']} + balance, "
-              f"fitted on the line's knockdowns) to log response strength; {st['cv_folds']}-fold cross-validation "
+              f"fitted on the line's knockdowns) to the rank of the response strength (scaled to 0-1); "
+              f"{st['cv_folds']}-fold cross-validation "
               f"(the same random folds for every embedding, seed {st['cv_seed']}); penalty {st['cv_alpha']:g} x "
               "number of training knockdowns; value = Spearman correlation between the out-of-fold predictions "
               "and the truth.",
         "halves": "QSI, TSI and shared neighbours between the embedding and the real response (centred delta, "
                   f"PCA {st['response_pcs']}), on all knockdowns ('all'), the stronger half ('strong': strength >= "
                   "median) and the weaker half ('weak'). Embeddings and response are fitted on all knockdowns, "
-                  "then subset; the 'all' values equal the alignment page's.",
+                  "then subset; the 'all' values equal the alignment page's (TSI and QSI exact).",
         "chance": "TSI and QSI 0.5; shared neighbours k / (n - 1) with n the knockdowns compared (column n).",
         "distance": st["distance"],
-        "k": int(MUTUAL_KNN_K),
-        "max_n": st["max_n"],
-        "seed": st["seed"],
+        "k": int(st["k"]),
         "cv_folds": st["cv_folds"],
         "cv_alpha": st["cv_alpha"],
         "cv_seed": st["cv_seed"],
         "preprocess": pre,
         "response_form": "log1p(CP10k) mean minus control mean",
         "response_pcs": st["response_pcs"],
-        "software": "embpy_repro.genetic.fusion.views.build_viewset (preprocessing); embpy.tl.alignment through "
-                    "embpy_repro.analysis.unsupervised.compare_embeddings (QSI, TSI, shared neighbours); "
-                    "NumPy ridge; SciPy Spearman.",
+        "software": "embpy_repro.genetic.fusion.views.build_viewset (preprocessing); embpy.tl.alignment called "
+                    "directly (QSI and TSI exact, shared neighbours); NumPy ridge; SciPy ranks and Spearman.",
     }
 
 

@@ -11,8 +11,10 @@ Per cell line, on the knockdowns whose gene has all nine fusion embeddings (the 
   (ridge as most often chosen in the fusion runs), Procrustes onto STRING;
 * UMAP: ``embpy.tl.compute_umap`` on the L2-normalised rows (cosine geometry), 15 neighbours;
 * neighbours: ``embpy.tl.nearest_neighbors_table``, cosine, k = 10 (self excluded);
-* per gene: response strength (log of the L2 norm of the uncentred delta), response group (k-means,
-  k = 20, on the L2-normalised response; silhouette per group), DepMap mean gene effect, number of cells.
+* per gene: response strength (``build.delta.strength``: the length of the uncentred delta with its expected
+  sampling noise removed, sqrt(max(||delta||^2 - noise^2, 0)); 0 = no response above the noise), with the raw
+  length and the noise level; response group (k-means, k = 20, on the L2-normalised response; silhouette per
+  group), DepMap mean gene effect, number of cells.
 
 Run: ``python -m build.sources.spaces [line ...]`` from the repository root (embpy environment).
 """
@@ -65,9 +67,9 @@ def build_line(line: dict, views: dict[str, pd.DataFrame]) -> dict:
     genes = sorted(perts.intersection(*[set(t.index) for t in views.values()]))
     pos = {p: i for i, p in enumerate(ids)}
 
-    # response table (scanpy-way delta, build/delta.py) and strength
+    # response table (scanpy-way delta, build/delta.py) and its noise-corrected strength
     y = delta.response(line, genes)
-    strength = np.log(np.linalg.norm(y, axis=1))
+    strength = delta.strength(line, genes)
     yc = y - y.mean(axis=0)
     u, s, _vt = np.linalg.svd(yc, full_matrices=False)
     response = u[:, :50] * s[:50]
@@ -123,12 +125,16 @@ def build_line(line: dict, views: dict[str, pd.DataFrame]) -> dict:
         "schema": 1, "line": line["id"], "genes": genes,
         "spaces": [{"id": sid, "label": lab_, "kind": kind} for sid, (lab_, kind, _X) in spaces.items()],
         "umap": umap, "neighbours": nbrs, "shared": shared, "k": k,
-        "strength": strength, "group": lab.tolist(), "groups": groups,
+        "strength": strength["corrected"], "strength_raw": strength["raw"], "strength_noise": strength["noise"],
+        "group": lab.tolist(), "groups": groups,
         "depmap_mean": dep, "n_cells": n_cells,
         "method": {"umap": "embpy.tl.compute_umap (scanpy), L2-normalised rows, n_neighbors 15",
                    "neighbours": "embpy.tl.nearest_neighbors_table, cosine", "groups": f"k-means k={kk}",
                    "preprocess": cfg["preprocess"],
-                   "response": "mean log1p(CP10k) of the knockdown's cells minus the control cells'"},
+                   "response": "mean log1p(CP10k) of the knockdown's cells minus the control cells'",
+                   "strength": "sqrt(max(||delta||^2 - noise^2, 0)) over the panel without the knocked-down "
+                               "genes' columns; noise^2 = sum over genes of the knockdown's and the control "
+                               "cells' variance / number of cells (the expected ||delta||^2 of sampling noise)"},
     }
 
 
