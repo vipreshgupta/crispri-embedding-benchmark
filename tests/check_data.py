@@ -10,10 +10,14 @@ environment variables as DEVELOPER.md describes). Checked, for a random sample (
 * knockdowns/<line>.json: per-knockdown values (mean over seeds), cells, test folds, fallback seeds;
 * settings.json: kNN share and parameter counts of single embeddings, fusion head parameters;
 * attention.json: mean learned weight per embedding;
-* alignment.json: values against the alignment CSVs, chance of mutual kNN;
+* alignment.json: values and chance levels against the alignment CSVs, the closed-form chance levels
+  (TSI and QSI 0.5, mutual kNN 10/(n - 1));
 * dataset.json: knockdowns, cells, control cells, panel genes, cells per knockdown, overlap;
-* the 4-line aggregation of the site (DEVELOPER.md, "Client-side aggregation"), re-implemented here and,
-  with ``--browser``, compared with what ``window.atlas`` computes in a real browser.
+* the Upper Bound: Spearman-Brown 2r/(1+r) of the mean half-split value, recomputed from the cached
+  per-knockdown half-split scores;
+* the 4-line aggregation of the site (DEVELOPER.md, "Client-side aggregation"), the differences to Train
+  Mean paired by split seed and the gap closed, re-implemented here and, with ``--browser``, compared with
+  what ``window.atlas`` computes in a real browser.
 
 A stored number passes when it equals the recomputed one rounded to the digits the file keeps (6
 significant digits; 5 in knockdowns/<line>.json), with a relative slack of 1e-6.
@@ -242,6 +246,8 @@ def check_scores(rep: Report, rng: random.Random, raw: Raw, models: dict, n_targ
             r = r[(r["metric"] == metric) & np.isfinite(r["value"].astype(float))]
             rep.add("scores: upper_bound", what, v, mine)
             rep.add("scores: n", what + " n", n, int(r["perturbation"].nunique()), ok=n == int(r["perturbation"].nunique()))
+            half = float(r["value"].astype(float).mean())  # independent of the cached aggregate
+            rep.add("scores: upper_bound 2r/(1+r)", what, v, 2 * half / (1 + half))
             continue
         cols = [metric] if mclass(metric) == "column" else []
         draws = raw.table(line, res, [*dict.fromkeys(cols + needed)])
@@ -414,6 +420,10 @@ def check_alignment(rep: Report, rng: random.Random, adir: Path, cfg: dict, n_ta
         key = (r["line"], vmap.get(r["space"], r["space"]), r["metric"])
         s = site.get(key)
         rep.add("alignment: response", " ".join(key), s and s["value"], float(r["value"]))
+        rep.add("alignment: response chance", " ".join(key) + " chance", s and s.get("chance"), float(r["null"]))
+        closed = {"tsi": 0.5, "qsi": 0.5, "mutual_knn": 10 / (int(r["n"]) - 1)}.get(r["metric"])
+        if closed is not None:
+            rep.add("alignment: closed-form chance", " ".join(key), s and s.get("chance"), closed)
     pairs = {(p["metric"], frozenset((p["a"], p["b"]))): p for p in al["pairs"]}
     prow = views.to_dict("records")
     for r in rng.sample(prow, min(max(4, n_target // 2), len(prow))):
@@ -466,27 +476,72 @@ def check_dataset(rep: Report, raw: Raw, lines: list[str]):
 
 # ------------------------------------------------------------------------------------------ aggregation
 
-def aggregate(sc: dict, set_id: str, metric: str, line: str):
-    """DEVELOPER.md: per line mean ± SD over seeds; 'all' = per seed the mean over the set's lines (seeds
-    present in every one of them), then mean ± SD over those seeds. SD = sample SD, null with one seed."""
+def seed_values(sc: dict, set_id: str, metric: str, line: str) -> tuple[dict, list, dict]:
+    """({seed: value}, lines, {line: largest n}) of a set: per line its seeds; 'all' = per seed the mean over the
+    set's lines that have the metric (seeds present in every one of them)."""
     S, L, M = sc["sets"], sc["lines"], sc["metrics"]
     s_i, m_i = S.index(set_id), M.index(metric)
-    by_line = defaultdict(dict)
+    by_line, n_of = defaultdict(dict), {}
     for s, l, seed, m, v, n in sc["rows"]:
         if s == s_i and m == m_i and v is not None:
             by_line[L[l]][seed] = v
+            if isinstance(n, (int, float)):
+                n_of[L[l]] = max(n_of.get(L[l], n), n)
+    lines = [l for l in L if l in by_line]
     if line != "all":
-        vals = [by_line[line][k] for k in sorted(by_line.get(line, {}))]
-    else:
-        if not by_line:
-            return None
-        common = set.intersection(*(set(d) for d in by_line.values()))
-        vals = [sum(by_line[l][k] for l in by_line) / len(by_line) for k in sorted(common)]
+        return dict(by_line.get(line, {})), [line] if line in by_line else [], n_of
+    if not lines:
+        return {}, [], n_of
+    common = set.intersection(*(set(by_line[l]) for l in lines))
+    return {k: sum(by_line[l][k] for l in lines) / len(lines) for k in sorted(common)}, lines, n_of
+
+
+def aggregate(sc: dict, set_id: str, metric: str, line: str):
+    """DEVELOPER.md: per line mean ± SD over seeds; 'all' = per seed the mean over the set's lines (seeds
+    present in every one of them), then mean ± SD over those seeds. SD = sample SD, null with one seed."""
+    vals = list(seed_values(sc, set_id, metric, line)[0].values())
     if not vals:
         return None
     mu = sum(vals) / len(vals)
     sd = math.sqrt(sum((x - mu) ** 2 for x in vals) / (len(vals) - 1)) if len(vals) > 1 else None
     return {"mean": mu, "sd": sd, "nSeeds": len(vals)}
+
+
+def paired(sc: dict, set_id: str, ref: str, metric: str, line: str):
+    """set - ref paired by split seed (DEVELOPER.md): mean over the seeds both have of the per-seed differences
+    (for 'all' only when both cover the same lines; never with the Upper Bound), else the difference of the means.
+    -> (difference, ref's mean on those seeds, set's mean, ref's mean) or None"""
+    a, la, _ = seed_values(sc, set_id, metric, line)
+    b, lb, _ = seed_values(sc, ref, metric, line)
+    if not a or not b:
+        return None
+    mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
+    common = sorted(set(a) & set(b)) if "upper_bound" not in (set_id, ref) and la == lb else []
+    if common:
+        return mean([a[k] - b[k] for k in common]), mean([b[k] for k in common]), mean(list(a.values())), mean(list(b.values()))
+    return mean(list(a.values())) - mean(list(b.values())), mean(list(b.values())), mean(list(a.values())), mean(list(b.values()))
+
+
+def gap(sc: dict, set_id: str, metric: str, line: str):
+    """Gap closed (set - Train Mean) / (Upper Bound - Train Mean) on the lines all three have; None where the Upper
+    Bound is missing or covers fewer knockdowns than the set (DE direction)."""
+    _, ub_lines, ub_n = seed_values(sc, "upper_bound", metric, "all")
+    _, tm_lines, _ = seed_values(sc, "train_mean", metric, "all")
+    _, set_lines, set_n = seed_values(sc, set_id, metric, "all")
+    if not ub_lines or not set_lines:
+        return None
+    if line != "all":
+        if line not in set_lines or line not in ub_lines:
+            return None
+        set_lines = ub_lines = [line]
+    common = [l for l in set_lines if l in tm_lines and l in ub_lines]
+    if not common or any(l in ub_n and l in set_n and ub_n[l] < set_n[l] for l in common):
+        return None
+    per = [paired(sc, set_id, "train_mean", metric, l) for l in common]
+    sv = sum(d + r for d, r, _a, _b in per) / len(per)
+    tm = sum(r for _d, r, _a, _b in per) / len(per)
+    ub = sum(aggregate(sc, "upper_bound", metric, l)["mean"] for l in common) / len(common)
+    return None if ub == tm else (sv - tm) / (ub - tm)
 
 
 def aggregation_cells(sc: dict, rng: random.Random, n: int = 12):
@@ -502,11 +557,17 @@ def aggregation_cells(sc: dict, rng: random.Random, n: int = 12):
         if len(cells) >= n:
             break
     # always include the headline cells
-    for s, m in (("best_single", "pds_cosine"), ("upper_bound", "pds_cosine"), ("fusion_attention_rank_knn", "pds_cosine")):
+    for s, m in (("best_single", "pds_cosine"), ("upper_bound", "pds_cosine"), ("fusion_attention_knn", "pds_cosine"),
+                 ("fusion_attention_mean_linear", "pooled_r2"), ("fusion_stacking_knn", "de_wilcoxon_direction_match"),
+                 ("string_functional", "pds_cosine")):
         if s in sets:
             exp = aggregate(sc, s, m, "all")
             if exp:
                 cells.append({"set": s, "metric": m, "line": "all", "expected": exp})
+    for c in cells:  # the difference to Train Mean and the gap closed of the same cells
+        d = paired(sc, c["set"], "train_mean", c["metric"], c["line"])
+        c["delta"] = d[0] if d else None
+        c["gap"] = gap(sc, c["set"], c["metric"], c["line"])
     return cells
 
 
@@ -530,7 +591,8 @@ try:
         pg.goto(f"http://127.0.0.1:{port}/#/reference/glossary", wait_until="domcontentloaded")
         pg.wait_for_function("() => window.atlas && document.querySelector('.page') && !document.querySelector('.block.is-busy')", timeout=60000)
         out = pg.evaluate("""async (cells) => { const sc = await window.atlas.data.scores();
-          return cells.map(c => { const v = sc.value(c.set, c.line, c.metric); return v ? {mean: v.mean, sd: v.sd, nSeeds: v.nSeeds} : null; }); }""", cells)
+          return cells.map(c => { const v = sc.value(c.set, c.line, c.metric); const d = sc.pairedDelta(c.set, 'train_mean', c.metric, c.line);
+            return v ? {mean: v.mean, sd: v.sd, nSeeds: v.nSeeds, delta: d ? d.mean : null, gap: sc.gap(c.set, c.metric, c.line)} : null; }); }""", cells)
         b.close()
     print(json.dumps(out))
 finally:
@@ -566,6 +628,11 @@ def check_aggregation(rep: Report, sc: dict, rng: random.Random, browser: str | 
         ok_sd = (g["sd"] is None and e["sd"] is None) or (g["sd"] is not None and e["sd"] is not None and abs(g["sd"] - e["sd"]) <= 1e-9)
         rep.add("aggregation: browser", what + " sd", g["sd"], e["sd"], ok=ok_sd)
         rep.add("aggregation: browser", what + " seeds", g["nSeeds"], e["nSeeds"], ok=g["nSeeds"] == e["nSeeds"])
+        for k in ("delta", "gap"):  # paired difference to Train Mean, gap closed
+            mine_k, theirs = c[k], g.get(k)
+            ok_k = (mine_k is None and theirs is None) or (
+                mine_k is not None and theirs is not None and abs(theirs - mine_k) <= 1e-9 * max(1, abs(mine_k)))
+            rep.add(f"aggregation: browser {k}", f"{what} {k}", theirs, mine_k, ok=ok_k)
 
 
 def with_suppress(fn):
