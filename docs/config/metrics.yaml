@@ -529,8 +529,8 @@ metrics:
       |N₁₀ˣ(*i*) ∩ N₁₀ʸ(*i*)| / 10.
     formula: '\mathrm{mkNN} = \frac{1}{n}\sum_{i=1}^{n}\frac{\lvert N^{X}_{10}(i) \cap N^{Y}_{10}(i) \rvert}{10}'
     notes: |
-      Real data only (no predictions). Chance = 10/(*n* − 1) with *n* the genes compared (about 0.008 here;
-      the exact value per line is in the alignment data).
+      Real data only (no predictions). Chance = 10/(*n* − 1) with *n* the genes compared (0.008 to 0.009
+      for the four lines, 0.006 for the embedding pairs; the exact value per line is in the alignment data).
 
   - id: tsi
     label: TSI
@@ -574,8 +574,8 @@ metrics:
       apart? QSI is the share of agreements. There is no shared anchor gene, so it compares the whole
       distance matrices - the global geometry. 0.5 = unrelated, 1 = the same.
 
-      Precisely: `embpy.tl.qsi`, cosine distance, estimated from 20,000 sampled pairs of gene pairs
-      (seed 0).
+      Precisely: `embpy.tl.qsi`, exact (every pair of gene pairs, through embpy's Kendall-tau form),
+      cosine distance.
     formula: '\mathrm{QSI} = \Pr_{(i,j),(k,l)}\Big[\operatorname{sign}\big(d_X(i,j) - d_X(k,l)\big) = \operatorname{sign}\big(d_Y(i,j) - d_Y(k,l)\big)\Big]'
     notes: |
       Real data only (no predictions).
@@ -600,7 +600,9 @@ metrics:
       Precisely: `embpy.tl.linear_cka` on the column-centred tables: ‖YᵀX‖²_F / (‖XᵀX‖_F ‖YᵀY‖_F).
     formula: '\mathrm{CKA}(X,Y) = \frac{\lVert Y_c^{\top} X_c \rVert_F^{2}}{\lVert X_c^{\top} X_c \rVert_F\,\lVert Y_c^{\top} Y_c \rVert_F}'
     notes: |
-      Real data only. No closed-form chance level: the value given as chance is a shuffled-gene null.
+      Real data only. No closed-form chance level: the chance shown is the mean of the measure over 50
+      shuffles of the genes, computed separately for every space and line (it depends on the space's
+      dimensions and spectrum).
 
   - id: procrustes
     label: Procrustes
@@ -610,7 +612,7 @@ metrics:
     range: [0, 1]
     chance: null
     digits: 3
-    source: ours
+    source: embpy
     vcc: false
     in_matrix: false
     ceiling: false
@@ -620,10 +622,13 @@ metrics:
 
       Precisely: both tables centred and scaled to unit Frobenius norm; similarity *s* = the sum of the
       singular values of XᵀY (the agreement after the best orthogonal rotation); the remaining error
-      after that rotation is √(2 − 2*s*). Computed with NumPy in the alignment analysis.
+      after that rotation is √(2 − 2*s*). Computed with embpy's `procrustes_similarity` (branch
+      feat/alignment-sharing).
     formula: 's = \lVert \tilde X^{\top} \tilde Y \rVert_{*},\qquad \tilde X = \frac{X - \bar X}{\lVert X - \bar X \rVert_F}'
     notes: |
-      Real data only. No closed-form chance level: the value given as chance is a shuffled-gene null.
+      Real data only. No closed-form chance level: the chance shown is the mean of the measure over 50
+      shuffles of the genes, computed separately for every space and line (it depends on the space's
+      dimensions and spectrum).
 
   - id: cca_top10
     label: CCA (top 10)
@@ -633,7 +638,7 @@ metrics:
     range: [0, 1]
     chance: null
     digits: 3
-    source: ours
+    source: embpy
     vcc: false
     in_matrix: false
     ceiling: false
@@ -644,8 +649,12 @@ metrics:
       other way round). The value is the mean of the top 10 held-out correlations. This is the agreement
       the CCA fusion relies on.
 
-      Precisely: CCA with covariances regularised by 0.1 × their mean eigenvalue, fitted on one half,
-      top-10 canonical correlations on the other half; mean over the two directions of the split.
+      Precisely: embpy's `cca_sharing` (branch feat/alignment-sharing): CCA with covariances regularised
+      by 0.1 × their mean eigenvalue, fitted on one half, top-10 canonical correlations on the other half;
+      mean over the two directions of the split.
     formula: '\mathrm{CCA}_{10} = \frac{1}{10}\sum_{c=1}^{10}\operatorname{corr}\big(X_{\mathrm{test}} a_c,\ Y_{\mathrm{test}} b_c\big)'
     notes: |
-      Real data only. No closed-form chance level: the value given as chance is a shuffled-gene null.
+      Real data only. No closed-form chance level: the chance shown is the mean of the measure over 50
+      shuffles of the genes, computed separately for every space and line (it depends on the space's
+      dimensions and spectrum). A correlation on held-out genes can be negative, so the chance level can
+      lie slightly below 0 (down to −0.003 here); every measured value is above 0.
