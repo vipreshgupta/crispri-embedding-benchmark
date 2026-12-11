@@ -402,17 +402,18 @@ registerDetails('space', async (box, e, ctx) => {
         const peers = rows.filter((y) => y.metric === m && isNum(y.value));
         const lower = r.metric(m)?.direction === 'lower';
         const rank = 1 + peers.filter((y) => (lower ? y.value < x.value : y.value > x.value)).length;
+        const ch = isNum(x.chance) ? x.chance : chance[m]; // the space's own chance level (CKA, Procrustes, CCA)
         const valueCell = el('td', { class: 'num' }, ctx.format.metric(m, x.value));
         ctx.ui.bind(valueCell, { type: 'metric', id: m }, () => ({
           title: `${r.label(m)}: ${label}`,
           subtitle: `vs the real response · ${r.lineLabel(line)}`,
-          rows: [['Value', ctx.format.metric(m, x.value)], ['Chance', isNum(chance[m]) ? ctx.format.metric(m, chance[m]) : '—'], ['Rank', `${rank} of ${peers.length} spaces`], ['Genes', ctx.format.int(x.n)]],
+          rows: [['Value', ctx.format.metric(m, x.value)], ['Chance', isNum(ch) ? ctx.format.metric(m, ch) : '—'], ['Rank', `${rank} of ${peers.length} spaces`], ['Genes', ctx.format.int(x.n)]],
           hint: 'Click for the measure',
         }));
         tbody.append(el('tr', {},
           el('td', {}, ctx.ui.link({ type: 'metric', id: m }, r.label(m))),
           valueCell,
-          el('td', { class: 'num dg-muted' }, isNum(chance[m]) ? ctx.format.metric(m, chance[m]) : '—'),
+          el('td', { class: 'num dg-muted' }, isNum(ch) ? ctx.format.metric(m, ch) : '—'),
           el('td', { class: 'num' }, el('span', { class: 'dg-rank' }, `${rank} / ${peers.length}`))));
       }
       const n = [...mine.values()][0]?.n;
@@ -469,7 +470,8 @@ function allLinesAlignment(ctx, al, space, label) {
     const mean = ok.reduce((a, b) => a + b, 0) / ok.length;
     const cell = (v, l) => {
       const td = el('td', { class: ['num', !isNum(v) && 'dg-muted'] }, ctx.format.metric(m, v));
-      const chance = l ? al.chance?.[l]?.[m] : null;
+      const own = l ? al.response.find((x) => x.line === l && x.space === space && x.metric === m)?.chance : null;
+      const chance = isNum(own) ? own : (l ? al.chance?.[l]?.[m] : null);
       ctx.ui.bind(td, l ? { type: 'space', line: l, space } : { type: 'metric', id: m }, () => ({
         title: `${r.label(m)}: ${label}`,
         subtitle: l ? `vs the real response · ${r.lineLabel(l)}` : `mean over ${ok.length} lines`,

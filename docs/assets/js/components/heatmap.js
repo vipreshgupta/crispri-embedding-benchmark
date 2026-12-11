@@ -162,8 +162,12 @@ async function renderResponse(el, block, ctx) {
     }
     return values.get(`${space}|${metric}|${line}`) || null;
   };
-  const chance = (metric, line) => {
-    if (line === 'all') return mean(lines.map((l) => a.chance?.[l.id]?.[metric]).filter(isNum));
+  // chance level of a space in a line (its own row's chance: CKA, Procrustes and CCA depend on the space),
+  // else the line's (TSI, QSI, shared neighbours), else metrics.yaml; 'all' = mean over the lines
+  const chance = (metric, line, space) => {
+    if (line === 'all') return mean(lines.map((l) => chance(metric, l.id, space)).filter(isNum));
+    const own = space ? values.get(`${space}|${metric}|${line}`)?.chance : null;
+    if (isNum(own)) return own;
     const c = a.chance?.[line]?.[metric];
     return isNum(c) ? c : registry.metric(metric)?.chance ?? null;
   };
@@ -180,12 +184,12 @@ async function renderResponse(el, block, ctx) {
       min: all.length ? Math.min(...all) : null,
       max: all.length ? Math.max(...all) : null,
       best: all.length ? (lower ? Math.min(...all) : Math.max(...all)) : null,
-      chances: lines.map((l) => chance(m, l.id)),
+      chances: spaces.flatMap((sp) => lines.map((l) => chance(m, l.id, sp.id))),
     });
   }
-  const position = (m, v, line) => {
+  const position = (m, v, line, space) => {
     const s = scales.get(m);
-    const c = chance(m, line);
+    const c = chance(m, line, space);
     if (!isNum(v) || !isNum(s.best)) return 0;
     const from = isNum(c) ? c : (s.lower ? s.max : s.min);
     if (s.best === from) return 0;
@@ -228,7 +232,7 @@ async function renderResponse(el, block, ctx) {
       if (c.id === 'all') {
         ui.bind(label, null, { title: 'Mean of the four lines', subtitle: registry.label(m), note: 'Plain mean of the line values; the frame marks this column.' });
       } else {
-        ui.bind(label, { type: 'line', line: c.id }, () => ({ title: c.label, subtitle: 'Cell line', rows: [['Genes compared', a.n_genes?.[c.id] ? ctx.format.int(a.n_genes[c.id]) : null], ['Chance', fmt(ctx, m, chance(m, c.id))]] }));
+        ui.bind(label, { type: 'line', line: c.id }, () => ({ title: c.label, subtitle: 'Cell line', rows: [['Genes compared', a.n_genes?.[c.id] ? ctx.format.int(a.n_genes[c.id]) : null], ['Chance', chanceText(ctx, m, spaces.map((sp) => chance(m, c.id, sp.id)))]] }));
       }
       th.append(label);
       head2.append(th);
@@ -266,11 +270,11 @@ async function renderResponse(el, block, ctx) {
             td.textContent = '';
             ui.bind(td, null, { title: labelText, subtitle: `${registry.label(m)} · ${c.label}`, note: 'No value for this space and line in alignment.json.' });
           } else {
-            const t = position(m, v.value, c.id);
+            const t = position(m, v.value, c.id, row.id);
             paint(ctx, td, t);
             if (t <= 0) td.classList.add('is-below');
             td.textContent = fmt(ctx, m, v.value);
-            const ch = chance(m, c.id);
+            const ch = chance(m, c.id, row.id);
             const entity = c.id === 'all' && row.model ? { type: 'model', id: row.model.id } : { type: 'space', line: c.id, space: row.id };
             ui.bind(td, entity, () => {
               const r = rank(m, c.id, v.value);

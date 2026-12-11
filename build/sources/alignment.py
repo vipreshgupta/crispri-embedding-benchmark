@@ -2,18 +2,21 @@
 
 Reads the two tables of the alignment analysis from ``alignment_dir`` (build/paths.local.yaml):
 
-* ``alignment_response.csv`` (line, space, metric, value, n): per cell line, each of the nine fusion
+* ``alignment_response.csv`` (line, space, metric, value, n, null): per cell line, each of the nine fusion
   embeddings and the three unsupervised fused spaces against the real response of the line's knockdowns
-  whose gene has all nine embeddings;
+  whose gene has all nine embeddings, with the chance level of that line, space and measure;
 * ``alignment_views.csv`` (metric, a, b, value, null, n): every pair of the nine embeddings on the genes
-  that have all nine, each with a shuffled-gene null.
+  that have all nine, each with its chance level;
+* ``alignment_meta.json``: gene counts and the settings checked against ``ANALYSIS``.
 
-The analysis used embpy's alignment measures (``embpy.tl.alignment``): TSI, QSI, linear CKA and mutual kNN
-from embpy main, through ``embpy_repro.analysis.unsupervised.compare_embeddings``, and Procrustes similarity
-and held-out CCA (``procrustes_similarity``, ``cca_sharing``) from embpy's branch feat/alignment-sharing,
-which give the same values as the earlier NumPy versions (largest difference 4e-14 on the real tables).
+The analysis called embpy's alignment measures (``embpy.tl.alignment``) directly: TSI and QSI (both exact),
+linear CKA and mutual kNN from embpy main, and Procrustes similarity and held-out CCA
+(``procrustes_similarity``, ``cca_sharing``) from embpy's branch feat/alignment-sharing. Chance levels
+("null"): TSI and QSI 0.5 and mutual kNN k / (n - 1), the exact expectations when one table's genes are
+shuffled; linear CKA, Procrustes and CCA have no closed form, so theirs is the mean of the measure over
+``n_perm`` shuffles of the genes, separately for every line and space (and every embedding pair).
 ``ANALYSIS`` and ``method()`` below document every setting. This module renames
-the spaces to site ids, adds the chance level of every measure and writes the JSON described in
+the spaces to site ids, carries the chance level of every value and writes the JSON described in
 DEVELOPER.md ("alignment.json"). It also checks the shared-neighbour values against the neighbour lists
 of docs/data/spaces/<line>.json (written independently by build/sources/spaces.py) when those exist.
 
@@ -44,11 +47,9 @@ METRIC_ORDER = ("mutual_knn", "tsi", "qsi", "linear_cka", "procrustes", "cca_top
 # Settings with which the alignment analysis computed the two tables (they are not stored in the files).
 ANALYSIS = {
     "distance": "cosine",  # inside TSI, QSI and mutual kNN (CKA, Procrustes and CCA use inner products)
-    "max_n": 3000,         # compare_embeddings subsamples to at most this many genes (never reached here)
-    "seed": 0,             # seed of the subsample and of the QSI sampling
     "k": 10,               # neighbours of mutual kNN (embpy_repro MUTUAL_KNN_K)
-    "tsi_method": "exact (every gene as anchor; compare_embeddings uses the exact form up to 2,000 genes)",
-    "qsi_samples": 20000,  # sampled pairs of gene pairs (embpy_repro QSI_N_SAMPLES)
+    "tsi_qsi": "exact",    # every gene as anchor (TSI), every pair of gene pairs (QSI); embpy's Kendall-tau form
+    "n_perm": 50,          # gene shuffles behind each chance level of linear CKA, Procrustes and CCA
     "cca_top": 10,         # canonical correlations averaged
     "cca_ridge": 0.1,      # covariance ridge, times the mean eigenvalue
     "response_pcs": 50,    # PCA dimensions of the response table
@@ -59,20 +60,32 @@ THEORETICAL_CHANCE = {"tsi": 0.5, "qsi": 0.5}
 
 
 def read_tables() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """The two input tables of the alignment analysis."""
+    """The two input tables of the alignment analysis (settings checked against ``ANALYSIS``)."""
     folder = common.paths().get("alignment_dir")
     if folder is None:
         raise SystemExit("Set alignment_dir in build/paths.local.yaml (or SITE_ALIGNMENT_DIR) to the folder "
                          "with alignment_response.csv and alignment_views.csv.")
+    meta = json.loads((folder / "alignment_meta.json").read_text(encoding="utf-8"))
+    wrong = {key: meta.get(key) for key in ("k", "tsi_qsi", "n_perm") if meta.get(key) != ANALYSIS[key]}
+    if wrong:
+        raise ValueError(f"alignment_meta.json settings {wrong} differ from ANALYSIS: rerun the analysis or "
+                         f"update ANALYSIS and the texts")
     response = pd.read_csv(folder / "alignment_response.csv")
     views = pd.read_csv(folder / "alignment_views.csv")
-    for name, table, cols in (("alignment_response.csv", response, ("line", "space", "metric", "value", "n")),
+    for name, table, cols in (("alignment_response.csv", response, ("line", "space", "metric", "value", "n", "null")),
                               ("alignment_views.csv", views, ("metric", "a", "b", "value", "null", "n"))):
         missing = [c for c in cols if c not in table.columns]
         if missing:
             raise ValueError(f"{name}: missing columns {missing}")
-        if not np.isfinite(table["value"].to_numpy(dtype=float)).all():
-            raise ValueError(f"{name}: non-finite values")
+        if not np.isfinite(table[["value", "null"]].to_numpy(dtype=float)).all():
+            raise ValueError(f"{name}: non-finite values or chance levels")
+        # the closed-form chance levels must be what the site states
+        k = ANALYSIS["k"]
+        closed = {"tsi": lambda n: 0.5, "qsi": lambda n: 0.5, "mutual_knn": lambda n: k / (n - 1)}
+        for m, f in closed.items():
+            rows = table[table["metric"] == m]
+            if len(rows) and not np.allclose(rows["null"], rows["n"].map(f), rtol=0, atol=1e-12):
+                raise ValueError(f"{name}: chance of {m} is not its closed form")
     return response, views
 
 
@@ -118,25 +131,16 @@ def space_entries(space_ids: list[str], models: dict) -> list[dict]:
     return out
 
 
-def chance_levels(n_genes: dict[str, int], views: pd.DataFrame, metrics: list[str], k: int) -> dict:
-    """Chance level of every measure per line.
-
-    * mutual kNN: k / (n - 1), the expected share of shared neighbours between unrelated spaces;
-    * TSI and QSI: 0.5 (agreement of an order by chance);
-    * any other measure (linear CKA, Procrustes, CCA top-10): no closed form - the mean shuffled-gene null
-      of that measure in the embedding-vs-embedding comparison (alignment_views.csv), the same for every line.
-    """
-    shuffled = views.groupby("metric")["null"].mean()
+def chance_levels(response: pd.DataFrame, metrics: list[str]) -> dict:
+    """Chance level of every measure per line where it is the same for every space: TSI and QSI 0.5, mutual
+    kNN k / (n - 1). Linear CKA, Procrustes and CCA: None here - their chance depends on the space and is
+    carried by each response row ("chance")."""
     out = {}
-    for line, n in n_genes.items():
+    for line, rows in response.groupby("line", sort=False):
         levels = {}
         for m in metrics:
-            if m == "mutual_knn":
-                levels[m] = k / (n - 1)
-            elif m in THEORETICAL_CHANCE:
-                levels[m] = THEORETICAL_CHANCE[m]
-            else:
-                levels[m] = float(shuffled[m]) if m in shuffled.index else None
+            vals = rows.loc[rows["metric"] == m, "null"].unique()
+            levels[m] = float(vals[0]) if m in ("tsi", "qsi", "mutual_knn") and len(vals) == 1 else None
         out[line] = levels
     return out
 
@@ -147,9 +151,8 @@ def method(cfg: dict, n_genes: dict[str, int], n_pairs: int, metrics: list[str])
     pre = cfg["preprocess"]
     per_line = ", ".join(f"{line['label']} {n_genes[line['id']]:,}" for line in common.lines()
                          if line["id"] in n_genes)
-    shuffled_null = ("no closed form: the mean shuffled-gene null of the embedding-vs-embedding comparison (the "
-                     f"same measure with one embedding's genes permuted; {n_pairs:,} genes, all pairs) - the same "
-                     "value for every line, an approximation for the response comparison.")
+    shuffled_null = (f"no closed form: the mean of the measure over {a['n_perm']} shuffles of the genes, computed "
+                     "for every line and space separately (it depends on the space's dimensions and spectrum).")
     chance = {"mutual_knn": f"k / (n - 1) with k = {a['k']} and n the genes compared.",
               **{m: f"{v} (an order agrees by chance half of the time)." for m, v in THEORETICAL_CHANCE.items()}}
     return {
@@ -176,9 +179,8 @@ def method(cfg: dict, n_genes: dict[str, int], n_pairs: int, metrics: list[str])
                           f"space that are also among its {a['k']} nearest in the other; mean over genes.",
             "tsi": "Triplet similarity index: over triplets (i, j, k), the share where both spaces agree whether "
                    "j or k is closer to i; every gene is an anchor once.",
-            "qsi": f"Quadruplet similarity index: over pairs of gene pairs, the share where both spaces agree "
-                   f"which pair is further apart ({a['qsi_samples']:,} sampled, seed {a['seed']}); compares "
-                   f"the whole distance matrices.",
+            "qsi": "Quadruplet similarity index: over all pairs of gene pairs (exact), the share where both "
+                   "spaces agree which pair is further apart; compares the whole distance matrices.",
             "linear_cka": "Linear centred kernel alignment of the two centred tables (1 = equal up to rotation "
                           "and scale).",
             "procrustes": "Procrustes similarity s: nuclear norm of X^T Y for centred tables scaled to unit "
@@ -190,20 +192,18 @@ def method(cfg: dict, n_genes: dict[str, int], n_pairs: int, metrics: list[str])
         },
         # how each chance level in "chance" was obtained, per measure
         "chance": {m: chance.get(m, shuffled_null) for m in metrics},
-        "pairs_null": "The same measure with one table's genes permuted: TSI, QSI, linear CKA and shared "
-                      "neighbours - mean of three random embedding pairs (one value per measure); Procrustes "
-                      "and CCA - one permutation per pair.",
+        "pairs_null": "Chance level of each pair: TSI and QSI 0.5, shared neighbours k / (n - 1); linear CKA, "
+                      f"Procrustes and CCA the mean of the measure over {a['n_perm']} shuffles of the second "
+                      "embedding's genes, for that pair.",
         "distance": a["distance"],
         "k": a["k"],
-        "max_n": a["max_n"],
-        "seed": a["seed"],
-        "tsi_method": a["tsi_method"],
-        "qsi_samples": a["qsi_samples"],
+        "tsi_qsi": a["tsi_qsi"],
+        "n_perm": a["n_perm"],
         "preprocess": pre,
         "response_form": "log1p(CP10k) mean minus control mean",
-        "software": "embpy.tl.alignment: TSI, QSI, linear CKA and mutual kNN (embpy main, through "
-                    "embpy_repro.analysis.unsupervised.compare_embeddings); Procrustes similarity and held-out "
-                    "CCA (procrustes_similarity and cca_sharing, embpy branch feat/alignment-sharing).",
+        "software": "embpy.tl.alignment, called directly: TSI and QSI (exact), linear CKA and mutual kNN (embpy "
+                    "main); Procrustes similarity and held-out CCA (procrustes_similarity and cca_sharing, embpy "
+                    "branch feat/alignment-sharing).",
     }
 
 
@@ -264,7 +264,7 @@ def build() -> list[str]:
     if any(len(v) != 1 for v in n_by_line):
         raise ValueError(f"alignment_response.csv: several gene counts within a line: {n_by_line.to_dict()}")
     n_genes = {lid: int(n_by_line[lid][0]) for lid in lines_present}
-    # genes of the embedding-vs-embedding comparison (Procrustes / CCA rows carry no n)
+    # genes of the embedding-vs-embedding comparison
     n_views = views["n"].dropna().unique()
     if len(n_views) != 1:
         raise ValueError(f"alignment_views.csv: expected one gene count, found {list(n_views)}")
@@ -279,8 +279,8 @@ def build() -> list[str]:
     response["_s"] = response["space"].map(space_ids.index)
     response["_m"] = response["metric"].map(metrics.index)
     response = response.sort_values(["_l", "_s", "_m"])
-    response_rows = [{"line": r.line, "space": r.space, "metric": r.metric, "value": float(r.value), "n": int(r.n)}
-                     for r in response.itertuples(index=False)]
+    response_rows = [{"line": r.line, "space": r.space, "metric": r.metric, "value": float(r.value), "n": int(r.n),
+                      "chance": float(r.null)} for r in response.itertuples(index=False)]
     views["_m"] = views["metric"].map(metrics.index)
     views = views.sort_values("_m", kind="stable")
     pair_rows = [{"metric": r.metric, "a": r.a, "b": r.b, "value": float(r.value), "null": float(r.null)}
@@ -294,7 +294,7 @@ def build() -> list[str]:
         "pair_spaces": pair_ids,
         "n_genes": n_genes,
         "response": response_rows,
-        "chance": chance_levels(n_genes, views, metrics, ANALYSIS["k"]),
+        "chance": chance_levels(response, metrics),
         "pairs": pair_rows,
         "n_pairs": n_pairs,
         "method": method(cfg, n_genes, n_pairs, metrics),

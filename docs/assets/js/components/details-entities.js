@@ -705,8 +705,17 @@ async function alignmentMetric(box, ctx, m, lines) {
         return row;
       }))));
   }
-  const chance = lines.map((l) => [r.lineLabel(l), f.metric(m.id, al.chance?.[l]?.[m.id]), f.int(al.n_genes?.[l])]);
-  if (chance.some((c) => c[1] !== f.dash)) box.append(dsec('Chance per line', 'Expected value for unrelated geometries; it depends on the number of genes compared.', table(['Line', 'Chance', 'Genes'], chance)));
+  // chance per line: one value (TSI, QSI, shared neighbours) or the range over the spaces (CKA, Procrustes,
+  // CCA: each space has its own, from shuffles of the genes)
+  const chanceOf = (l) => {
+    const xs = (al.response || []).filter((x) => x.line === l && x.metric === m.id && isNum(x.chance)).map((x) => x.chance);
+    if (!xs.length) return f.metric(m.id, al.chance?.[l]?.[m.id]);
+    const lo = f.metric(m.id, Math.min(...xs));
+    const hi = f.metric(m.id, Math.max(...xs));
+    return lo === hi ? lo : `${lo}–${hi}`;
+  };
+  const chance = lines.map((l) => [r.lineLabel(l), chanceOf(l), f.int(al.n_genes?.[l])]);
+  if (chance.some((c) => c[1] !== f.dash)) box.append(dsec('Chance per line', `Expected value for unrelated geometries: ${al.method?.chance?.[m.id] || 'it depends on the number of genes compared.'}`, table(['Line', 'Chance', 'Genes'], chance)));
 }
 
 // =================================================================================================

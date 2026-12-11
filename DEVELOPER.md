@@ -249,10 +249,14 @@ added by the spaces build, or alone with `python -m build.sources.spaces --names
 ```json
 {"schema":1, "lines":["k562",...], "metrics":["mutual_knn","tsi","qsi","linear_cka","procrustes","cca_top10"],
  "spaces":[{"id","label","kind"}], "pair_spaces":[model ids], "n_genes":{"<line>":1156},
- "response":[{"line","space","metric","value","n"}],    // space = model id or fused_* id
- "chance":{"<line>":{"mutual_knn":0.0087,"tsi":0.5,"qsi":0.5,...}},
+ "response":[{"line","space","metric","value","n","chance"}],  // space = model id or fused_* id
+ "chance":{"<line>":{"mutual_knn":0.0087,"tsi":0.5,"qsi":0.5,"linear_cka":null,...}},
  "pairs":[{"metric","a","b","value","null"}], "n_pairs": 1674, "method": {..., "chance": text}}
 ```
+`chance` of a response row is the chance level of that line, space and measure: 0.5 for TSI and QSI,
+k / (n - 1) for shared neighbours, and for linear CKA, Procrustes and CCA (no closed form) the mean of the
+measure over 50 shuffles of the genes. The per-line `chance` map has only the measures whose chance is the
+same for every space (null for the others). `null` of a pair is its chance level, computed the same way.
 
 ### `settings.json` - what each model chose in each fold
 ```json
