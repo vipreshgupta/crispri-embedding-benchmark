@@ -4,7 +4,7 @@
 # Page keys: id, label, summary, blocks, hidden (true = reachable by link and search, not in the page list).
 
 title: Gene embeddings × CRISPRi knockdowns
-subtitle: "Can gene embeddings predict the single-cell response to an unseen CRISPRi knockdown? 4 cell lines · 20 embeddings · 28 fusion runs (14 techniques)"
+subtitle: "Can gene embeddings predict the single-cell response to an unseen CRISPRi knockdown? 4 cell lines · 20 embeddings · 13 fusion runs (5 techniques)"
 repo: https://github.com/vipreshgupta/crispri-embedding-benchmark
 default: overview/summary
 lines:
@@ -41,7 +41,7 @@ sections:
               - {label: STRING functional · identity, set: string_functional, metric: pds_cosine, line: all, compare: train_mean, gap: true}
               - {label: Best single (chosen per fold) · identity, set: best_single, metric: pds_cosine, line: all, compare: train_mean, gap: true}
               - {label: Best single (chosen per fold) · pattern, set: best_single, metric: delta_pearson, line: all, compare: train_mean, gap: true}
-              - {label: Best fusion · identity, set: fusion_mkl_knn, metric: pds_cosine, line: all, compare: string_functional, gap: true}
+              - {label: Best fusion · identity, set: fusion_attention_knn, metric: pds_cosine, line: all, compare: string_functional, gap: true}
               - {label: Best fusion · pooled R² (mean-trained), set: fusion_attention_mean_linear, metric: pooled_r2, line: all, compare: string_functional}
               - {label: Upper Bound · identity, set: upper_bound, metric: pds_cosine, line: all}
           - type: contrast-table
@@ -51,12 +51,13 @@ sections:
             howto: Each row compares model A with model B on the same knockdowns (A − B). Blue = A better, red = A worse, when the 95% interval excludes 0; neutral when it includes 0. The small bar shows the interval around 0. Switch the columns between lines and metrics. Hover a cell for n and the two means; click for details. Model names open the model.
             source: docs/data/contrasts.json (build/sources/contrasts.py) from the per-knockdown values; seed-0 DE values of Train Mean from the benchmark tables.
             metric: pds_cosine
+            contrasts: [string_vs_tm, best_vs_tm, attention_knn_vs_string, procrustes_knn_vs_string, attention_mean_vs_string]
           - type: benchmark-matrix
             title: Everything at a glance
             intro: The main single embeddings and fusions on the four main metrics. Open the full matrices under "Single embeddings" and "Fusion".
             howto: Each row is a model, each column a cell line, one block per metric. Stronger colour = better within the metric. The bars on the right are the 4-line mean and how much of the gap between Train Mean (0) and the Upper Bound (1) the model closes. Hover any cell to enlarge it - its row and column stay highlighted - and see its numbers; click for everything about it.
             source: Cell Eval 2 per-knockdown metrics of the benchmark runs; Upper Bound from Cell Eval 2's data ceiling.
-            sets: {include: [string_functional, depmap_1178, genept_scaled, wikicrow, pops, esm2_650m, hyenadna, fusion_concat_knn, fusion_gcca_knn, fusion_procrustes_knn, fusion_stacking_knn, fusion_mkl_knn, fusion_attention_knn, fusion_attention_linear, fusion_transformer_linear]}
+            sets: {include: [string_functional, depmap_1178, genept_scaled, wikicrow, pops, esm2_650m, hyenadna, fusion_concat_knn, fusion_gcca_knn, fusion_procrustes_knn, fusion_stacking_knn, fusion_attention_knn, fusion_attention_linear, fusion_attention_mean_linear]}
             references: [train_mean, best_single, upper_bound]
             metrics: [pds_cosine, delta_pearson, pooled_r2, de_wilcoxon_overlap]
             metric_picker: false
@@ -243,7 +244,7 @@ sections:
             howto: Each row compares model A with model B on the same knockdowns (A − B). Blue = A better, red = A worse, when the 95% interval excludes 0; neutral when it includes 0. The small bar shows the interval around 0. Switch the columns between lines and metrics. Hover a cell for n and the two means; click for details. Model names open the model.
             source: docs/data/contrasts.json (build/sources/contrasts.py) from the per-knockdown values; seed-0 DE values of Train Mean from the benchmark tables.
             metric: pds_cosine
-            contrasts: [mkl_vs_string, attention_knn_vs_string, concat_knn_vs_string, attention_mean_vs_string, attention_rank_linear, attention_rank_knn]
+            contrasts: [attention_knn_vs_string, procrustes_knn_vs_string, gcca_knn_vs_string, stacking_knn_vs_string, concat_knn_vs_string, attention_mean_vs_string, attention_mean_vs_concat_mean_ridge]
           - {type: markdown, src: fusion/matrix_more.md}
           - type: benchmark-matrix
             title: Combined scores of the fusions
@@ -273,7 +274,7 @@ sections:
           - type: bar-chart
             title: Same fusion, different heads
             intro: "Caution for the DE metrics: the kNN head and Train Mean emit real cells, while the shift heads (ridge, linear) emit scaled control cells with fractional counts, which changes the Wilcoxon tests behind the DE metrics. Compare heads on pds, delta Pearson and pooled R² first."
-            sets: {include: [fusion_concat_knn, fusion_concat_ridge, fusion_concat_mean_knn, fusion_concat_mean_ridge, fusion_concat_linear_linear, fusion_attention_knn, fusion_attention_linear, fusion_attention_mean_linear]}
+            sets: {include: [fusion_concat_knn, fusion_concat_ridge, fusion_concat_mean_knn, fusion_concat_mean_ridge, fusion_attention_knn, fusion_attention_linear, fusion_attention_mean_linear]}
             metric: delta_pearson
             metric_picker: true
             lines: both
@@ -281,32 +282,16 @@ sections:
             sort: registry
       - id: attention
         label: Attention pooling
-        summary: The attention network, its learned weights, what its linear head does, and the identity-loss test.
+        summary: The attention network, its learned weights and what its linear head does.
         blocks:
           - {type: markdown, src: fusion/attention.md}
           - {type: flow-diagram, title: Attention pooling network, src: diagrams/attention.yaml}
           - type: weights-chart
             title: Learned attention weights per embedding
             howto: One row per embedding, one thin bar per cell line - the mean weight the network gives it over the line's folds (± SD over the folds), sorted by the mean over the lines. The dashed line is the uniform weight (1 / number of embeddings); an embedding above it gets more than an equal share. Pick the run above the chart. Hover a bar for the numbers; click an embedding for its details.
-            sets: [fusion_attention_linear, fusion_attention_knn, fusion_gated_linear]
+            sets: [fusion_attention_linear, fusion_attention_knn]
             source: view_weights recorded in each fold's choices (`fusion_benchmark/{run}/selected/s*/choices.jsonl`).
           - {type: markdown, src: fusion/attention_more.md}
-          - {type: markdown, src: fusion/attention_rank.md}
-          - type: bar-chart
-            title: Identity loss test (K562)
-            sets: {include: [fusion_attention_linear, fusion_attention_rank_linear, fusion_attention_knn, fusion_attention_rank_knn, string_functional, best_single]}
-            metric: pds_cosine
-            metric_picker: true
-            lines: per-line
-            line_filter: [k562]
-            reference: train_mean
-            sort: registry
-      - id: transformer
-        label: Transformer
-        summary: The self-attention fusion - tokens, layers and results.
-        blocks:
-          - {type: markdown, src: fusion/transformer.md}
-          - {type: flow-diagram, title: Transformer fusion, src: diagrams/transformer.yaml}
       - id: controls
         label: Control runs
         summary: Leave-one-embedding-out, random and shuffled embeddings - what each embedding adds.
@@ -424,7 +409,7 @@ sections:
             intro: The gain of the embeddings over Train Mean by response-strength quartile and by response group.
             howto: Pick a line and a metric. The first table splits the knockdowns into four quartiles of response strength (Q1 = weakest); the second into the 20 response groups, sorted by the gain of the chosen model. Bars show the paired gain over Train Mean (whisker = 95% bootstrap interval, bold = excludes 0). Hover a group name for its GO term; click it for its knockdowns.
             source: docs/data/predictability.json (build/sources/predictability.py) from the per-knockdown values (knockdowns/LINE.json) and the response groups (spaces/LINE.json).
-            sets: [string_functional, best_single, fusion_mkl_knn]
+            sets: [string_functional, best_single, fusion_attention_knn]
             sort_by: string_functional
       - id: umap
         label: UMAP explorer

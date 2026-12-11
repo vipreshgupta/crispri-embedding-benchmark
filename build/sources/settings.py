@@ -21,7 +21,7 @@ Fusion runs (``fusion_run``, fusions and control runs): every record of
 ``fusion_benchmark/<run>/selected/s<seed>/choices.jsonl`` - the chosen candidate (fusion parameters), the
 head parameter, epochs (learned fusions), the inner energy and MSE (the selection criterion; mean-trained
 heads are selected on the MSE and have no energy) and the per-embedding weights the method recorded
-(learned view weights, kernel/MKL weights, or the stacking weights of the chosen head parameter), mapped
+(learned view weights, or the stacking weights of the chosen head parameter), mapped
 to models.yaml ids through ``build/config.yaml`` ``fusion_view_models``.
 
 ``summary`` blocks count the choices: head shares, the most common parameter (of the most common head),
@@ -461,8 +461,8 @@ def build(only_lines: list[str] | None = None) -> list[str]:
                           "knockdowns the embedding covers."),
                "fusion": ("Per outer fold, the record of fusion_benchmark/<run>/selected/s<seed>/choices.jsonl: chosen "
                           "candidate, head parameter, epochs of the final network, inner energy and MSE, and the "
-                          "per-embedding weights (learned: mean view weight of the network; kernel: kernel/MKL "
-                          "weights; stacking: weights of the chosen head parameter)."),
+                          "per-embedding weights (learned: mean view weight of the network; stacking: weights of the "
+                          "chosen head parameter)."),
                "counts": ("variant_folds: every embedding variant (random draws excluded) x outer fold x line; "
                           "single_embedding_folds: the models.yaml single embeddings (their per-fold variant)."),
            }}

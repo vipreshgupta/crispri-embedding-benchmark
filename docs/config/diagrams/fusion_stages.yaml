@@ -48,25 +48,23 @@ nodes:
   # ---- middle
   - id: middle
     label: Middle fusion
-    sub: CCA, Procrustes, kernel, SNF, MKL
+    sub: CCA, Procrustes
     col: 1
     row: 1
     kind: process
     info: |
       **Align the embeddings, then merge.** Generalised CCA finds directions shared by all nine
-      embeddings; Procrustes rotates every embedding onto STRING; kernel average, SNF and MKL combine
-      the gene-gene similarity matrices (MKL can weight each by how well it matches the training
-      knockdowns' responses; the inner cross-validation decides).
+      embeddings and averages each gene's projections; Procrustes rotates every embedding onto STRING
+      and averages the rotated vectors.
 
   - id: middle_space
     label: Shared space
-    sub: or a fused similarity
+    sub: 50 dimensions
     col: 2
     row: 1
     kind: output
     info: |
-      A fused table (CCA, Procrustes) or a fused gene-gene similarity (kernel, SNF, MKL) that the head
-      uses to find similar training knockdowns.
+      A fused table per gene in the aligned space, used exactly like a single embedding.
 
   - id: middle_head
     label: kNN or ridge head
@@ -75,7 +73,7 @@ nodes:
     row: 1
     kind: model
     info: |
-      kNN on the fused table or similarity; ridge (or kernel ridge for the similarity fusions).
+      The same heads and settings grid as the single embeddings, chosen by the inner cross-validation.
 
   # ---- late
   - id: late
@@ -90,27 +88,26 @@ nodes:
 
   - id: late_combine
     label: Combine predictions
-    sub: average or stacking
+    sub: stacking
     col: 2
     row: 2
     kind: process
     info: |
-      **Average**: equal weights. **Stacking**: non-negative weights fitted (non-negative least squares)
-      on out-of-fold predictions of the training knockdowns, so better embeddings count more. With the
+      **Stacking**: non-negative weights fitted (non-negative least squares) on out-of-fold predictions
+      of the training knockdowns, so better embeddings count more. With the
       kNN head, each predicted cell comes from one embedding's neighbours, picked by its weight.
 
   # ---- learned
   - id: learned
     label: Learned fusion
-    sub: attention, transformer, gated, DeepSets
+    sub: attention pooling
     col: 1
     row: 3
     kind: model
     info: |
       **A neural network learns how to combine.** One encoder per embedding, then attention pooling
-      (a weighted sum with learned weights per gene), a transformer (self-attention between the
-      embeddings), a gated sum (one weight per embedding) or DeepSets (a mean, then a small network).
-      Trained on the training knockdowns' pseudobulk shifts.
+      (a weighted sum with learned weights per gene). Trained on the training knockdowns' pseudobulk
+      shifts.
 
   - id: learned_vector
     label: Fused vector

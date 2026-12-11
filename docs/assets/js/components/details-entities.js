@@ -522,7 +522,7 @@ function weightsSection(ctx, attention, settings, m, lines) {
     const fus = settings?.fusion?.[m.id];
     if (fus) {
       perLine = Object.fromEntries(lines.filter((l) => fus[l]?.summary?.weights_mean).map((l) => [l, fus[l].summary.weights_mean]));
-      source = 'Mean over the folds of the per-embedding weights recorded by the run (kernel / MKL weights, or the stacking weights of the chosen head parameter).';
+      source = 'Mean over the folds of the per-embedding weights recorded by the run (the stacking weights of the chosen head parameter).';
     }
   }
   if (!perLine || !Object.keys(perLine).length) return null;

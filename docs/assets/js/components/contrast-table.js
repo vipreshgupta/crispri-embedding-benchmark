@@ -3,7 +3,7 @@
  * (docs/data/contrasts.json, written by build/sources/contrasts.py).
  *
  *   - type: contrast-table
- *     contrasts: [string_vs_tm, mkl_vs_string]   optional: contrast ids, in this order (default: all in the file)
+ *     contrasts: [string_vs_tm, attention_knn_vs_string]   optional: contrast ids, in this order (default: all in the file)
  *     metrics: [pds_cosine, delta_pearson]        optional: metrics offered (default: all in the file)
  *     metric: pds_cosine                          optional: metric shown first
  *     lines: [all, k562, rpe1, hepg2, jurkat]     optional: columns ('all' = pooled over the lines)

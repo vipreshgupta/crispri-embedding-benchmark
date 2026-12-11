@@ -1,4 +1,4 @@
-# The attention pooling network, layer by layer (fusion "attention"; also "attention_rank").
+# The attention pooling network, layer by layer (fusion "attention").
 # Format: DEVELOPER.md "diagrams". Row 1: the main path; row 0: attention scores and training;
 # row 2: the global weights and the kNN version.
 

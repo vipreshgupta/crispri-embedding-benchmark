@@ -27,7 +27,7 @@ from scipy.stats import spearmanr
 
 from build import common
 
-SETS = ["train_mean", "string_functional", "best_single", "fusion_mkl_knn"]
+SETS = ["train_mean", "string_functional", "best_single", "fusion_attention_knn"]
 METRICS = ["pds_cosine", "delta_pearson"]
 REFERENCE = "train_mean"
 N_BOOT = 2000

@@ -34,12 +34,14 @@ from build import common
 DEFAULT_CONTRASTS: list[dict] = [
     {"id": "string_vs_tm", "a": "string_functional", "b": "train_mean"},
     {"id": "best_vs_tm", "a": "best_single", "b": "train_mean"},
-    {"id": "mkl_vs_string", "a": "fusion_mkl_knn", "b": "string_functional"},
     {"id": "attention_knn_vs_string", "a": "fusion_attention_knn", "b": "string_functional"},
+    {"id": "procrustes_knn_vs_string", "a": "fusion_procrustes_knn", "b": "string_functional"},
+    {"id": "gcca_knn_vs_string", "a": "fusion_gcca_knn", "b": "string_functional"},
+    {"id": "stacking_knn_vs_string", "a": "fusion_stacking_knn", "b": "string_functional"},
     {"id": "concat_knn_vs_string", "a": "fusion_concat_knn", "b": "string_functional"},
     {"id": "attention_mean_vs_string", "a": "fusion_attention_mean_linear", "b": "string_functional"},
-    {"id": "attention_rank_linear", "a": "fusion_attention_rank_linear", "b": "fusion_attention_linear"},
-    {"id": "attention_rank_knn", "a": "fusion_attention_rank_knn", "b": "fusion_attention_knn"},
+    # the mean-trained network against ridge on the same concatenated embeddings and log-ratios (no network)
+    {"id": "attention_mean_vs_concat_mean_ridge", "a": "fusion_attention_mean_linear", "b": "fusion_concat_mean_ridge"},
 ]
 #: metrics of every contrast (any per-knockdown metric of the knockdowns files)
 DEFAULT_METRICS = ["pds_cosine", "delta_pearson", "delta_mse", "de_wilcoxon_overlap"]

@@ -101,8 +101,7 @@ metrics:
       excluded, rank denominator *N* − 1, ties at the average position.
     formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad d(a,b) = \sum_g |a_g - b_g|'
     notes: |
-      Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
-      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Computed with
+      Single embeddings (including the random embedding) and the attention-pooling kNN run: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Computed with
       Cell Eval 2's current conventions (rank denominator *N* − 1, ties at the average rank, every target gene
       excluded, real control, pseudobulks of summed counts), so values are not directly comparable with
       numbers from the 2025 challenge leaderboard. Upper Bound available.
@@ -129,8 +128,7 @@ metrics:
       rank denominator *N* − 1, ties at the average position.
     formula: '\mathrm{pds}_p = 1 - \frac{r_p}{N-1},\qquad d(a,b) = \Big(\sum_g (a_g - b_g)^2\Big)^{1/2}'
     notes: |
-      Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
-      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Upper Bound
+      Single embeddings (including the random embedding) and the attention-pooling kNN run: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds. Upper Bound
       available.
 
   # ------------------------------------------------------------------ pattern
@@ -270,8 +268,7 @@ metrics:
       genes. Each knockdown's own gene is left out of the squared distances but not of the noise estimates.
     formula: '\mathrm{NE} = \frac{\sum_p \widehat{\mathrm{SE}}^{\,\mathrm{capped}}_p}{\sum_p \widehat{D}_p}'
     notes: |
-      Single embeddings (including the random embedding), the attention-pooling kNN run and the identity-loss
-      runs: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds (leave-one-out
+      Single embeddings (including the random embedding) and the attention-pooling kNN run: seed 0 only. Other fusions, Train Mean, Perturb Mean and control cells: 3 seeds (leave-one-out
       control runs: seed 0 only). A ratio of sums over the knockdowns,
       so there is no per-knockdown value. It can fall slightly below 0 because both sums are bias-corrected
       estimates; above 1 means that, summed over the knockdowns, the prediction is further from the real

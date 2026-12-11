@@ -2,7 +2,7 @@
  * `weights-chart` block: the weight each embedding gets inside a learned fusion (attention.json).
  *
  *   - type: weights-chart
- *     sets: [fusion_attention_linear, fusion_attention_knn, fusion_gated_linear]   fusion runs (picker)
+ *     sets: [fusion_attention_linear, fusion_attention_knn]   fusion runs (picker)
  *
  * One row per embedding, one thin bar per cell line (mean over the line's folds, ± SD over those folds,
  * not over seeds), sorted by the mean over the lines. The dashed line is the uniform weight 1 / number of

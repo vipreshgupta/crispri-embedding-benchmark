@@ -3,17 +3,16 @@
 Read from every fold record of ``<line>/fusion_benchmark/<run>/selected/s<seed>/choices.jsonl`` of the
 models.yaml fusions (``kind: fusion``; control runs are left out):
 
-* ``weights``: runs whose records carry ``view_weights`` (attention pooling with any head, the
-  identity-loss test, gated fusion). As embpy_repro's fusion runner records it, a fold's value is the
-  mean weight of each embedding over the fold's test knockdowns that have embeddings, from the fold's
-  final network (``learned.view_weights``, 4 decimals): attention pooling = the per-gene attention
-  weights averaged; gated fusion = the learned global weights given the embeddings present, averaged.
+* ``weights``: runs whose records carry ``view_weights`` (attention pooling with any head). As
+  embpy_repro's fusion runner records it, a fold's value is the mean weight of each embedding over the
+  fold's test knockdowns that have embeddings, from the fold's final network (``learned.view_weights``,
+  4 decimals): the per-gene attention weights, averaged.
   Per line: the folds and the mean (and SD) over the folds. Embedding names are mapped to models.yaml
   ids with ``build/config.yaml`` ``fusion_view_models``.
-* ``epochs``: runs whose records carry ``epochs`` (every learned fusion, transformer included): the
+* ``epochs``: runs whose records carry ``epochs`` (every learned fusion): the
   number of epochs the fold's final network was trained for - the rounded mean, over the inner folds,
   of the early-stopping best epoch of the chosen candidate - with the chosen candidate (dropout,
-  weight decay, layers, identity-loss weight, ...) and per line the counts of each candidate value.
+  weight decay, ...) and per line the counts of each candidate value.
 
 New runs with these fields appear automatically once they are in models.yaml.
 Run: ``python -m build.sources.attention [line ...]`` (a subset of lines is merged into the existing file).
@@ -112,9 +111,8 @@ def build(only_lines: list[str] | None = None) -> list[str]:
         "epochs": data["epochs"],
         "notes": {
             "weights": ("Mean weight of each embedding over the fold's test knockdowns that have embeddings, from "
-                        "the fold's final network, as recorded in the run's choices.jsonl (4 decimals). Attention "
-                        "pooling: per-gene attention weights, averaged. Gated fusion: the learned global weights "
-                        "given the embeddings present, averaged. mean/sd: over the line's folds."),
+                        "the fold's final network, as recorded in the run's choices.jsonl (4 decimals): the per-gene "
+                        "attention weights, averaged. mean/sd: over the line's folds."),
             "epochs": ("Epochs of the fold's final network: the rounded mean, over the inner folds, of the "
                        "early-stopping best epoch of the chosen candidate. candidate: how often each value of "
                        "each training setting was chosen."),

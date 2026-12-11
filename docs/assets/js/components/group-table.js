@@ -5,7 +5,7 @@
  *   - type: group-table
  *     line: k562                  optional: line shown first (default: the first line)
  *     metric: pds_cosine          optional: metric shown first (picker over the file's metrics)
- *     sets: [string_functional, best_single, fusion_mkl_knn]   optional: compared sets (default: all but Train Mean)
+ *     sets: [string_functional, best_single, fusion_attention_knn]   optional: compared sets (default: all but Train Mean)
  *     sort_by: string_functional  optional: the set whose gain over Train Mean orders the groups (picker)
  *     tables: [quartiles, groups] optional: which tables (default both)
  *
