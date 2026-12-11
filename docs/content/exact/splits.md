@@ -21,8 +21,9 @@ knockdowns. Every setting (embedding variant, post-processing, head, k or α, fu
 on these; the outer test knockdowns are never used for a choice.
 
 **Which seeds each run has.** Single embeddings and the main fusion runs: seeds 0, 1 and 2.
-Leave-one-embedding-out fusion runs: seed 0 only. Identity-loss test: K562 only. The DE scores and the
-two combined scores exist for seed 0 only; see the scores for which metrics each run has on seeds 1-2.
+Leave-one-embedding-out fusion runs: seed 0 only. The DE scores and the
+two combined scores exist for seed 0 only for the embeddings and fusions (the three baselines have the
+combined scores on all three seeds); see the scores for which metrics each run has on seeds 1-2.
 
 **Shared random numbers.** For each test knockdown and split seed one generator,
 `default_rng([split seed, crc32(knockdown name)])`, draws $n$ control indices (uniform, with replacement,

@@ -58,7 +58,8 @@ Caveats:
   [[metric:de_wilcoxon_direction_match]]. Other metrics show no Upper Bound (grey cells).
 - For [[metric:de_wilcoxon_direction_match]] it averages over fewer knockdowns than the models: the metric
   needs at least 10 significant genes, which fewer knockdowns reach at half depth (seed 0, [[line:hepg2]]:
-  602 of 1,340, against 825 for the models), and these respond more strongly.
+  602 of 1,340, against 825 for the models), and these respond more strongly. So no "gap closed" is given
+  for this metric: it would divide by a gap measured on other knockdowns.
 - "Gap closed" bars place a model between Train Mean (0) and the Upper Bound (1).
 
 For pds cosine the Upper Bound is {{v:upper_bound:pds_cosine:all}} (all lines), against

@@ -42,11 +42,11 @@ Always compare models within a line; the lines differ in ways that move every mo
   ({{g:string_functional:pds_cosine:rpe1}} of the way to the Upper Bound) and
   {{v:string_functional:pds_cosine:k562}} in K562 ({{g:string_functional:pds_cosine:k562}}). Best single
   gets only {{g:best_single:pds_cosine:rpe1}} of the way in RPE1.
-- **In RPE1 the heads that shift control cells do comparatively well on identity**: for example
-  [[model:fusion_mkl_ridge]] {{v:fusion_mkl_ridge:pds_cosine:rpe1}} and [[model:fusion_transformer_linear]]
-  {{v:fusion_transformer_linear:pds_cosine:rpe1}}, above STRING with the kNN head
-  ({{v:string_functional:pds_cosine:rpe1}}). They are also slightly above it in [[line:hepg2]], but
-  clearly below it in K562 and [[line:jurkat]].
+- **In RPE1 and [[line:hepg2]] the heads that shift control cells come close to STRING on identity**: for
+  example [[model:fusion_concat_ridge]] {{v:fusion_concat_ridge:pds_cosine:rpe1}} and
+  [[model:fusion_attention_linear]] {{v:fusion_attention_linear:pds_cosine:rpe1}} in RPE1, against STRING
+  with the kNN head ({{v:string_functional:pds_cosine:rpe1}}), while they are clearly below it in K562 and
+  [[line:jurkat]].
 - **The lines have different numbers of cells per knockdown** in the full screens (median 109 in K562, 78
   in RPE1, 53 in HepG2, 88 in Jurkat; [[page:setup/data|Data]]). The scored cells are capped at 50 per
   knockdown in every line.

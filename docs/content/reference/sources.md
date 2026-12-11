@@ -70,8 +70,9 @@ repository; copy `build/paths.example.yaml`).
   `embpy.tl.nearest_neighbors_table` for the UMAP explorer; the split scheme of `embpy.tl.benchmark`.
 - **The lab's benchmark code** (`embpy_repro`): the prediction pipeline, the fusion methods
   (`embpy_repro.genetic.fusion`: `views.build_viewset` for the embedding preprocessing, `fusers` for the
-  fused spaces), the response table (`embpy_repro.genetic.emission.log_ratio_targets`) and the
-  embedding comparison (`embpy_repro.analysis.unsupervised.compare_embeddings`).
+  fused spaces), the targets of the mean-trained heads (`embpy_repro.genetic.emission.log_ratio_targets`)
+  and the reader, cell table and per-cell normalisation behind the real responses of the alignment pages
+  (`embpy_repro.datasets.prepare`: `RawH5ad`, `build_cell_table`, `normalise_block`).
 - NumPy, SciPy, pandas and scikit-learn for the rest; the site itself uses Plotly, KaTeX, marked,
   DOMPurify and js-yaml, bundled in `docs/assets/vendor/`.
 

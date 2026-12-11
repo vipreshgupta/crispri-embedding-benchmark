@@ -53,8 +53,7 @@ of sums, not a mean of ratios.
   only, for the three baselines on all three seeds.
 
 **Which seeds have which scores.** Seed 0: all 18 Cell Eval 2 scores (the fusion control runs: the 12
-non-DE scores). Seeds 1 and 2: the single embeddings and the attention-kNN and identity-loss fusions
-have 6 (pds cosine, delta Pearson, delta MSE, delta MAE, expression MAE, expression MSE); the other
+non-DE scores). Seeds 1 and 2: the single embeddings and the attention-kNN fusion have 6 (pds cosine, delta Pearson, delta MSE, delta MAE, expression MAE, expression MSE); the other
 fusion runs have the 12 non-DE scores. Every value's tooltip lists its seeds.
 
 </details>

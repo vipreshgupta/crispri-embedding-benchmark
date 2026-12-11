@@ -31,7 +31,8 @@ every model is trained on and scored against.
 | Jurkat | 1,537 | 184,470 | 12,013 | 78,749 | 215 |
 
 (Evaluation cells = the knockdowns' evaluation cells + 4,000 controls.) The mean-trained fusion heads
-(form R2 of the observed response) and the alignment analysis, the response maps and the response strength
-(form R5) instead use **all** of each knockdown's cells and **all** control cells.
+(form R2 of the observed response) use the evaluation cells too (since 11 Dec 2026; before, all cells). The
+alignment analysis, the response maps and the response strength (form R5) instead use **all** of each
+knockdown's cells and **all** control cells.
 
 </details>

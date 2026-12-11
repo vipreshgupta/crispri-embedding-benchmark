@@ -8,8 +8,7 @@ over that seed's knockdowns that have a finite value.
 **Mean ± SD.** Per line: the mean and the sample standard deviation ($n - 1$) of the per-seed values over
 the split seeds (0, 1 and 2; some metrics exist for seed 0 only - the tooltip of every value lists its
 seeds). Four-line value: per seed the mean over the lines that have the metric (each line weighs the same;
-only seeds present in all of them), then the mean ± SD of those over the seeds. The identity-loss test,
-for example, has K562 only.
+only seeds present in all of them), then the mean ± SD of those over the seeds.
 
 **Differences and ranks are paired by split seed.** Every difference on the site (the "Compared with" rows,
 the "Δ Train Mean" view of the matrices, the bar charts, the cards and the numbers in the texts) is taken
@@ -44,6 +43,6 @@ models have on seed 0 only is compared on seed 0 for both.
 benchmark's own reports also test each comparison: a two-sided Wilcoxon signed-rank test on the paired
 differences averaged within identity groups, with the Benjamini-Hochberg false discovery rate over the
 models compared with one reference on one metric; pooled R² is tested there with a paired bootstrap over
-the identity groups instead. Those tests are not shown here.)
+the identity groups instead, its p-values adjusted the same way. Those tests are not shown here.)
 
 </details>

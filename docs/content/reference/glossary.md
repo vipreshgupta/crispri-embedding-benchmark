@@ -29,7 +29,8 @@ clickable for their full definitions.
 - **Replogle–Nadig screens** - the genome-scale CRISPRi Perturb-seq screens of essential genes in the four
   cell lines used here.
 - **Response strength** - how far a knockdown's response is from the control: the length of its delta vector
-  (mean log-normalised expression of all its cells minus that of all control cells) over the gene panel.
+  (mean log-normalised expression of all its cells minus that of all control cells) over the gene panel,
+  with its expected sampling noise removed (0 = no response above the noise).
 
 ## Splits and training
 
@@ -59,8 +60,8 @@ clickable for their full definitions.
 - **Mean ± SD** - the mean and sample standard deviation over the split seeds (3 for most values; a value
   from one seed has no ±).
 - **Mean-trained** - a head (for attention pooling, the whole network) fitted on each knockdown's
-  pseudobulk log-ratio - its mean expression over all its cells against the control cells' - instead of on
-  its mean shift in the cell PCA space; its prediction scales control cells gene by gene.
+  pseudobulk log-ratio - its mean expression over its evaluation cells against the evaluation control
+  cells' - instead of on its mean shift in the cell PCA space; its prediction scales control cells gene by gene.
 - **Nested cross-validation** - outer folds for testing, inner folds for choosing settings.
 - **Ridge head** - a regularised linear regression from the embedding to the knockdown's shift in a
   PCA-50 expression space, applied to real control cells.
@@ -134,36 +135,26 @@ clickable for their full definitions.
   information. See [[page:fusion/attention|Attention pooling]].
 - **CCA, GCCA** - canonical correlation analysis finds directions in two spaces that are as correlated as
   possible; generalised CCA (MAXVAR) does this for many spaces at once.
-- **CLS token** - an extra learned token in a transformer whose output summarises the sequence.
 - **Concatenation** - placing the embeddings side by side into one long vector (early fusion).
-- **Cross-attention** - attention from one input to a *different* input. Not used anywhere here.
-- **DeepSets** - a fusion that averages the encoded embeddings and passes the mean through a small network.
 - **Dropout, view dropout, weight decay** - regularisation: randomly zeroing units; randomly hiding whole
   embeddings of a gene during training; shrinking the weights.
 - **Early, middle, late, learned fusion** - combining the embeddings before the head, after aligning them,
   after each has made a prediction, or inside a trained network.
 - **Early stopping** - stopping training when the error on held-out (inner-fold) knockdowns stops falling.
-- **Gated fusion** - one learned weight per embedding, the same for every gene.
-- **InfoNCE** - a contrastive loss that rewards a prediction for being more similar to its own target
-  than to the other targets; used in the identity-loss test.
-- **Kernel average, MKL, SNF** - fusions of the embeddings' gene-gene similarity matrices: a plain
-  average; a weighted average (multiple kernel learning; with the kNN head the best fusion on identity);
-  similarity network fusion of neighbour graphs (corrected and rerun on 9 Dec 2026).
 - **Procrustes** - the best rotation of one space onto another. The Procrustes fusion rotates every
   embedding onto STRING and averages them.
-- **Self-attention** - every element of a sequence (here: each embedding of a gene, and the CLS token)
-  attends to every other element of the same sequence. Used in the transformer fusion.
+- **Self-attention** - every element of a sequence attends to every other element of the same sequence,
+  as in a transformer. Not used here: attention pooling only weights and sums the embeddings.
 - **Stacking** - a late fusion that combines the per-embedding predictions with non-negative weights
   fitted on out-of-fold predictions (non-negative least squares, NNLS).
-- **Transformer** - a network of self-attention and feed-forward layers; here 1-2 pre-norm encoder layers
-  with 4 heads. See [[page:fusion/transformer|Transformer]].
 
 ## Alignment
 
 - **Alignment** - how similar the geometry of two spaces is, for example an embedding and the real
   responses. See [[page:alignment/overview|What alignment shows]].
 - **Chance level, null** - the value a measure takes for unrelated spaces: a closed form (0.5 for TSI and
-  QSI, 10/(n − 1) for shared neighbours) or a shuffled-gene null.
+  QSI, 10/(n − 1) for shared neighbours) or, for CKA, Procrustes and CCA, the mean of the measure over 50
+  shuffles of the genes, computed for each space (it depends on the space's dimensions).
 - **CKA** - [[metric:linear_cka]]: linear centred kernel alignment, the similarity of two spaces' overall
   similarity structures.
 - **Procrustes similarity** - [[metric:procrustes]]: how well two spaces match after the best rotation.

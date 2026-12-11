@@ -82,10 +82,10 @@ No single metric tells the whole story. Always compare with [[model:train_mean]]
   {{v:string_functional:de_wilcoxon_direction_match:all}} and the [[model:upper_bound]] is
   {{v:upper_bound:de_wilcoxon_direction_match:all}}.
 - **Identity and pattern can disagree.** A model can pick the right knockdown and still get the pattern or
-  the size of the change wrong. The fusions with a shift head trained on single cells reach
-  {{v:fusion_attention_linear:pds_cosine:all}} on pds cosine (above Train Mean), but their
-  [[metric:delta_pearson]] is below Train Mean's ({{v:fusion_attention_linear:delta_pearson:all}} against
-  {{v:train_mean:delta_pearson:all}} for attention pooling with the linear head).
+  the size of the change wrong. For example, in [[line:rpe1]] attention pooling with a shift head trained
+  on single cells reaches {{v:fusion_attention_linear:pds_cosine:rpe1}} on pds cosine (Train Mean
+  {{v:train_mean:pds_cosine:rpe1}}), but its [[metric:delta_pearson]] is below Train Mean's
+  ({{v:fusion_attention_linear:delta_pearson:rpe1}} against {{v:train_mean:delta_pearson:rpe1}}).
 - **pds depends on the knockdown.** A knockdown's pds depends on how distinct its response is: a weak
   response, or one that sits in a large cluster of near-identical knockdowns, gets a low pds even from a
   good model, because the prediction cannot be closer to its own knockdown than to all the similar ones.
@@ -98,8 +98,8 @@ No single metric tells the whole story. Always compare with [[model:train_mean]]
 
 Most metrics are available for all 3 seeds. The slow ones were computed for seed 0 only: for **single
 embeddings**, [[metric:pds_l1]], [[metric:pds_l2]], [[metric:normalised_error]] and all DE metrics; for
-**fusions**, the DE metrics (and, for [[model:fusion_attention_knn]] and the identity-loss runs, also
-pds L1, pds L2 and the normalised error). The combined scores need these, so they are seed 0 only as well.
+**fusions**, the DE metrics (and, for [[model:fusion_attention_knn]], also pds L1, pds L2 and the
+normalised error). The combined scores need these, so they are seed 0 only as well.
 [[model:train_mean]], [[model:perturb_mean]] and [[model:control_cells]] have every metric on all 3
 seeds; the [[model:random_embedding]] is treated like a single embedding. A value from one seed has no ±.
 

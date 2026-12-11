@@ -21,9 +21,9 @@ knockdowns.
   {{v:string_node2vec:vcc_score:all}} on the VCC score and {{v:string_node2vec:ce2_score:all}} on the Cell
   Eval 2 score, [[model:best_single]] {{v:best_single:vcc_score:all}} and {{v:best_single:ce2_score:all}};
   Train Mean is 0 by construction.
-- **Fusion helps a little here.** The best fusion, [[model:fusion_mkl_knn]], reaches
-  {{v:fusion_mkl_knn:vcc_score:all}} on the VCC score and {{v:fusion_mkl_knn:ce2_score:all}} on the Cell
-  Eval 2 score ([[page:fusion/matrix|Fusion matrix]], metric picker).
+- **Fusion helps a little here.** The best fusion on these scores, stacking with the kNN head
+  ([[model:fusion_stacking_knn]]), reaches {{v:fusion_stacking_knn:vcc_score:all}} on the VCC score and
+  {{v:fusion_stacking_knn:ce2_score:all}} on the Cell Eval 2 score ([[page:fusion/matrix|Fusion matrix]], metric picker).
 - **Naming the exact genes is the hardest part.** DE overlap stays low for every embedding (Best single
   {{v:best_single:de_wilcoxon_overlap:all}}, Train Mean {{v:train_mean:de_wilcoxon_overlap:all}}, Upper
   Bound {{v:upper_bound:de_wilcoxon_overlap:all}}: {{g:best_single:de_wilcoxon_overlap:all}} of the way),

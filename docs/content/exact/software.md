@@ -7,8 +7,9 @@ anndata 0.13.4, PyTorch 2.15.0 (CPU), transformers 5.22.2, Cell Eval 2 0.22.0 (a
 to the same versions.
 
 **Machines.** The cells were prepared and the embeddings computed on a laptop. Most fusion runs ran on a
-CPU cluster on the same prepared cells (identical data fingerprints); the attention-kNN and identity-loss
-fusions and the corrected SNF runs ran on the laptop with the cluster's settings. Cell Eval 2's DE tests
+CPU cluster on the same prepared cells (identical data fingerprints); the attention-kNN fusion and the
+fusion runs redone on 11 Dec 2026 (the ridge and mean-trained heads) ran on the laptop with the cluster's
+settings. Cell Eval 2's DE tests
 ran through pdex on CPU everywhere.
 
 **What comes from embpy.**
@@ -29,8 +30,8 @@ ran through pdex on CPU everywhere.
   log-ratio of means. DNA sequences come from the benchmark's reader of the Ensembl genome.
 - *Fusion*: embpy's fusion operators keep only the genes that have every embedding (16-18% of the
   knockdowns lack at least one of the nine), use randomised solvers for PCA and generalised CCA at these
-  sizes, and return float32. SNF, the MKL weights, stacking, the attention and transformer networks and the
-  identity loss have no embpy counterpart. Every fusion therefore uses the benchmark's code.
+  sizes, and return float32. Stacking with non-negative least squares and the attention network have no
+  embpy counterpart. Every fusion therefore uses the benchmark's code.
 - *Heads, cells and selection*: embpy's benchmark uses the same scikit-learn kNN and ridge estimators on
   mean targets, but it does not emit cells or choose settings by the energy distance.
 - *Scores*: Cell Eval 2 (embpy wraps the earlier cell-eval).

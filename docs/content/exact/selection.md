@@ -32,7 +32,7 @@ Best single picked, per line (folds): K562 STRING node2vec 8, STRING functional 
 DepMap 1,178 2, STRING node2vec 1; HepG2 STRING node2vec 8, STRING functional 1; Jurkat STRING
 functional 4, STRING node2vec 5.
 
-**Fusion** uses the same energy distance for every fusion setting and head setting; the learned fusions'
+**Fusion** uses the same energy distance for every fusion setting and head setting; the attention network's
 training length comes from early stopping on the validation MSE instead (see the fusion details).
 
 </details>
