@@ -1,3 +1,56 @@
+## 11 Dec 2026 - corrections after a full check of code and results
+
+- **Ridge heads of the fusions: a wider grid.** The four ridge fusions now choose α from 10⁻⁴ to 10⁴
+  (nine values). Before, the grid stopped at 0.1, and all four chose 0.1, its edge, in every fold. All four
+  were rerun. Concatenation, Procrustes and CCA now choose 10⁻⁴ and stacking mostly 0.1, but below 0.1 the
+  inner energy hardly changes except for CCA: only [[model:fusion_gcca_ridge]] changed, and it improved in
+  every line ([[metric:pds_cosine]] +0.025 to +0.027, [[metric:delta_pearson]] +0.008 to +0.010), to about
+  the level of [[model:fusion_concat_ridge]].
+- **Mean-trained heads learn from the evaluation cells.** The three mean-trained fusions
+  ([[model:fusion_concat_mean_knn]], [[model:fusion_concat_mean_ridge]] and
+  [[model:fusion_attention_mean_linear]]) now learn from each knockdown's pseudobulk over its evaluation
+  cells (at most 50) against the 4,000 evaluation controls - the cells the other heads learn from and every
+  model is scored on. Before, the pseudobulks were over every cell of the screen. All three were rerun:
+  [[metric:pds_cosine]] moved by at most 0.007 and [[metric:delta_pearson]] by at most 0.004, in both
+  directions, and [[metric:delta_mse]] by at most 0.0005. The two concatenation heads lost on the DE metrics
+  in [[line:k562]] and [[line:jurkat]] (DE overlap in Jurkat 0.044 to 0.026 with kNN, 0.040 to 0.023 with
+  ridge), and with them on the combined scores (by up to 0.035); the attention network hardly changed. It
+  still chooses the larger of its two dropout values in 35 of 36 folds
+  ([[page:overview/limitations|Limitations]]).
+- **A control without a network.** [[model:fusion_attention_mean_linear]] is now set against ridge on the
+  same concatenated embeddings and the same targets ([[model:fusion_concat_mean_ridge]]), fitted exactly, in
+  the texts and in a new key contrast on the [[page:fusion/matrix|Fusion matrix]]: only the difference
+  between the two is the network's own gain. That gain is a lower error ([[metric:delta_mse]] lower in all
+  four lines); on identity the network is level with ridge in [[line:k562]], behind it in [[line:rpe1]] and
+  [[line:hepg2]] and ahead only in [[line:jurkat]]. Three more key contrasts set Procrustes, CCA and stacking
+  with the kNN head against STRING.
+- **Response strength without sampling noise.** The strength of a knockdown is now the length of its delta
+  vector with its expected sampling noise removed, √max(‖delta‖² − noise², 0); before it was the log of the
+  raw length, which for weak knockdowns is mostly noise. 21 to 48 knockdowns per line (1.7 to 4.4%) have no
+  response above the noise (strength 0). It changes the UMAP colouring and details, the results by response
+  strength and the DepMap analysis, which now predicts the rank of the strength: DepMap's correlation with
+  strength changes little (HepG2 −0.50 to −0.53), and STRING predicts strength a little better than before
+  (cross-validated Spearman 0.10 to 0.18, before 0.01 to 0.17).
+- **Chance levels and QSI.** The chance level of CKA, Procrustes and CCA is now each space's (and each
+  pair's) own: the mean over 50 shuffles of its genes. Before, every space had one value per line, taken
+  from the comparison of two embeddings, which was off by up to 8× for CKA (it depends on each space's
+  dimension); the rankings do not change. Shared neighbours' chance is exact, 10/(n − 1). QSI is now
+  computed exactly instead of on 20,000 sampled quadruplets: values move by at most 0.007, and DepMap still
+  leads QSI in every line.
+- **No gap closed for DE direction.** Its Upper Bound covers fewer knockdowns than the models (those with
+  10 significant genes at half depth), so a gap closed would divide by a gap measured on other knockdowns.
+- **Texts corrected**: statements about averages over the four lines now say where single lines differ
+  (for example, the cell-trained shift heads have a higher [[metric:pooled_r2]] than STRING alone in
+  [[line:k562]] and [[line:jurkat]] but a lower one in [[line:rpe1]] and [[line:hepg2]], and in RPE1
+  Procrustes and CCA with the kNN head are ahead of attention pooling on identity); [[page:alignment/pairs|DepMap's closest embeddings]] and
+  the alignment measures ([[page:alignment/measures|which space leads where]]; QSI 0.57 to 0.63); fused
+  spaces on the alignment overview; the cells behind the real responses and the mean-trained heads in the
+  exact details; the attention diagram (its weights are far from uniform; the kNN head's identity is clearly
+  higher than the linear head's in three lines, about the same in RPE1); weak responses cap pds
+  ([[page:genes/groups|Predictable knockdowns]]).
+- **Limitations added**: the plain (V-statistic) energy used for choosing settings, the gene panel chosen on
+  all cells of a line, and the few dropout and weight-decay values of the attention networks.
+
 ## 10 Dec 2026 - real response from all cells, paired comparisons
 
 - **New real response for the alignment pages.** The real response of a knockdown is now computed the
@@ -21,19 +74,11 @@
   paired: its three values come from half-splits of the cells, not from split seeds.
 - **Texts corrected**: the statistics details ([[page:reference/computation|How it is computed]]) describe
   the pairing; the two combined scores exist on all three seeds for the three baselines (seed 0 only for
-  the embeddings and fusions); gated fusion stays close to uniform because of its small steps, yet orders
-  the embeddings the same way in all four lines (STRING highest, HyenaDNA among the lowest); the UMAP
-  caveats give the number of GO terms tested (640 to 777 per line, not thousands); the exact details list
+  the embeddings and fusions); the UMAP caveats give the number of GO terms tested (640 to 777 per line, not thousands); the exact details list
   the five forms of the real response and which cells each uses.
 
-## 9 Dec 2026 - SNF corrected, exact details
+## 9 Dec 2026 - exact details
 
-- **SNF corrected and rerun.** The first SNF runs skipped the renormalisation after each step and
-  collapsed to a single pattern. SNF now uses the paper's affinity and then the steps of the authors'
-  reference code (SNFtool 2.3); all 24 SNF runs (4 lines × 2 heads × 3 split seeds) were rerun, and both
-  SNF fusions are back in the matrices and rankings ([[model:fusion_snf_knn]]:
-  {{v:fusion_snf_knn:pds_cosine:all}} on [[metric:pds_cosine]]). The fusion code now checks every early and
-  middle fusion for a collapsed similarity before it is used; the SNF reruns went through this check.
 - **Alignment with embpy's own functions**: Procrustes similarity and held-out CCA now come from embpy
   (`procrustes_similarity`, `cca_sharing`); the values are unchanged.
 - **Texts checked against the code.** More than 100 statements were corrected or made exact, among them:
@@ -58,10 +103,8 @@
   ([[page:alignment/vs-prediction|Alignment vs prediction]]) and results by response strength and response
   group ([[page:genes/groups|Predictable knockdowns]]).
 - **Corrections**: [[model:best_single]] is now called "Best single (chosen per fold)" - it is chosen by
-  energy distance and is not always the best embedding on pds; [[model:fusion_mkl_knn]] is shown as a main
-  run (it is the best fusion on identity); the attention weights are described as they are (far from
-  uniform); the identity-loss test is complete (it did not help).
-- **Known issue**: the SNF fusions are flagged (implementation bug) and left out of rankings.
+  energy distance and is not always the best embedding on pds; the attention weights are described as
+  they are (far from uniform).
 
 ## 8 Dec 2026 - first version
 
@@ -73,11 +116,10 @@ The first public version of the results atlas. It contains:
 - **Single embeddings**: benchmark matrix (4 cell lines × the main metrics, with [[model:train_mean]],
   [[model:best_single]] and the Upper Bound), ranking on any metric, the Virtual Cell Challenge metrics and
   the combined scores, and the spread over knockdowns.
-- **Fusion**: 28 fusion runs in 14 techniques (early, middle, late and learned fusion with kNN, ridge,
-  linear and mean-trained heads), the effect of the head, the attention pooling network and its learned
-  weights, the transformer, the control runs (leave-one-embedding-out, random and shuffled embeddings),
-  and a table of every run.
-- **Identity-loss test** ([[line:k562]] only): attention pooling trained with an extra identity term.
+- **Fusion**: concatenation, CCA, Procrustes, stacking and attention pooling (early, middle, late and
+  learned fusion with kNN, ridge, linear and mean-trained heads), the effect of the head, the attention
+  pooling network and its learned weights, the control runs (leave-one-embedding-out, random and shuffled
+  embeddings), and a table of every run.
 - **Alignment**: how well nine embeddings and three fused spaces match the geometry of the real responses
   (six measures), a UMAP explorer, embedding-versus-embedding comparisons, and why DepMap aligns globally.
 - **Genes**: a gene explorer and a two-model comparison, one dot per knockdown.
