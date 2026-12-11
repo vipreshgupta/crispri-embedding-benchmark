@@ -286,6 +286,19 @@ export class Scores {
     if (!common.length) {
       return { value: null, reason: `The Upper Bound exists for ${ubLines.map(lineLabel).join(', ')} only, where this model has no value.` };
     }
+    // the Upper Bound must cover the same knockdowns as the model: DE direction's does not (it needs at
+    // least 10 significant genes at half depth), and a gap divided by one measured on other knockdowns is wrong
+    const nOf = (s, l) => {
+      const ns = (this.value(s, l, metric)?.seeds || []).map((x) => x.n).filter(isNumber);
+      return ns.length ? Math.max(...ns) : null;
+    };
+    const fewer = common.find((l) => isNumber(nOf(high, l)) && isNumber(nOf(set, l)) && nOf(high, l) < nOf(set, l));
+    if (fewer) {
+      return {
+        value: null,
+        reason: `The Upper Bound of this metric covers fewer knockdowns than the model (${nOf(high, fewer)} against ${nOf(set, fewer)} in ${lineLabel(fewer)}), so a gap closed would compare different knockdowns; not shown.`,
+      };
+    }
     let paired = true;
     const perLine = common.map((l) => {
       const d = this.pairedDelta(set, low, metric, l);
