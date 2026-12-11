@@ -20,7 +20,8 @@ training knockdowns; $k \in \{1, 2, 3, 5, 10, 20, 50\}$ (at most the number of c
 **Ridge.** Target: each training knockdown's mean residual $r_p$ in the fold's 50-dimensional cell PCA
 space (form R3 of the observed response). Fit: embeddings $E$ and residuals $R$ centred, coefficients from
 the SVD of $E$ with shrinkage $s/(s^2 + \alpha)$, the intercept restoring the means;
-$\alpha \in \{0.1, 1, 10, 100, 1000, 10000\}$. Weighting every cell by $1/n_p$ gives exactly this
+$\alpha \in \{0.1, 1, 10, 100, 1000, 10000\}$ (for the fusions and the mean-trained ridge
+$10^{-4}$ to $10^{4}$, nine values; see the fusion details). Weighting every cell by $1/n_p$ gives exactly this
 per-knockdown fit. Prediction: a shift $\hat s$ (50 values) gives the per-gene factor
 $\exp(\hat s \cdot P^\top)$, with $P$ the fold's PCA loadings; it multiplies the drawn control cells' raw
 counts. The emitted counts are fractional (not rounded), and a gene with zero counts stays zero - the

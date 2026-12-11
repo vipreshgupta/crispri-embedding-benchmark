@@ -56,8 +56,8 @@ nodes:
     kind: process
     info: |
       A softmax across the embeddings the gene has (missing ones get weight 0): the attention weights α
-      are positive and sum to 1 for each gene. The learned weights turn out nearly uniform, leaning to
-      DepMap rather than STRING.
+      are positive and sum to 1 for each gene. The learned weights are far from uniform: DepMap gets the
+      largest share in K562, RPE1 and HepG2, STRING in Jurkat, and HyenaDNA almost none.
 
   - id: pool
     label: Weighted sum
@@ -102,8 +102,8 @@ nodes:
       minus matched control cells of the same batch, in PCA-50 space). AdamW, learning rate 0.001, full
       batch, up to 400 epochs, early stopping with patience 30 on the MSE of the inner validation
       knockdowns. Dropout (0.1, 0.3) × weight decay (10⁻⁴, 10⁻²) chosen by inner energy distance; the
-      final model trains for the rounded mean of the three inner best epochs (about 90 to 110). The
-      identity-loss test adds λ × InfoNCE to this loss (λ 0.5 or 2, chosen in the inner cross-validation).
+      final model trains for the rounded mean of the three inner best epochs (a median of 88 to 104 per
+      line for the linear head).
 
   - id: knn
     label: kNN version
@@ -124,7 +124,8 @@ nodes:
     kind: output
     info: |
       Each predicted cell is a real cell of one of the *k* training knockdowns nearest in *z*. This
-      version restores the identity that the linear head loses.
+      version has clearly higher identity (pds) than the linear head in K562, HepG2 and Jurkat, and about
+      the same in RPE1.
 
 edges:
   - {from: views, to: encoders, label: one each}

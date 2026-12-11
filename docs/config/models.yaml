@@ -456,6 +456,10 @@ models:
   head: mean_ridge
   description: Embeddings joined side by side, then PCA to 50 dimensions. Ridge head trained on pseudobulk log-ratios (mean-trained
     version).
+  details: |
+    The control for the mean-trained network ([[model:fusion_attention_mean_linear]]): the same embeddings and the same
+    log-ratio targets, fitted exactly by ridge, with no network. If the mean-trained network does no better than this,
+    its extra machinery adds nothing.
   results:
     fusion_run: fusion__concat__mean_ridge
   flags:
@@ -548,10 +552,11 @@ models:
     The attention pooling network of [[model:fusion_attention_linear]], trained in the same way, but its 128-d fused
     vector (the input of the linear head) is used as the gene's embedding in the benchmark's kNN head; *k* is chosen with
     the other settings by the inner cross-validation (energy distance), while the number of epochs comes from the linear
-    head's early stopping, as in the linear version. It reaches STRING's level on identity
-    ([[metric:pds_cosine]] {{v:fusion_attention_knn:pds_cosine:all}}; the best fusion on identity is
-    [[model:fusion_mkl_knn]]) and lowers the error compared with STRING alone ([[metric:pooled_r2]]
-    {{v:fusion_attention_knn:pooled_r2:all}}). See [[page:fusion/attention|Attention pooling]].
+    head's early stopping, as in the linear version. Over the four lines it is the best fusion on identity and
+    reaches STRING's level ([[metric:pds_cosine]] {{v:fusion_attention_knn:pds_cosine:all}} vs
+    {{v:string_functional:pds_cosine:all}}; Procrustes and CCA with the kNN head are just below, and ahead of it
+    in [[line:rpe1]]), and it lowers the error compared with STRING alone in every line
+    ([[metric:pooled_r2]] {{v:fusion_attention_knn:pooled_r2:all}}). See [[page:fusion/attention|Attention pooling]].
   results:
     fusion_run: fusion__attention__knn
 - id: fusion_attention_linear
@@ -573,11 +578,11 @@ models:
     by inner energy distance).
 
     The weights are far from uniform: DepMap gets the largest share in [[line:k562]], [[line:rpe1]] and [[line:hepg2]]
-    (up to 0.31 in RPE1), STRING in [[line:jurkat]]; HyenaDNA is almost switched off (0.03 or less). Gated fusion, with
-    one weight per embedding, stays near uniform.
+    (up to 0.31 in RPE1), STRING in [[line:jurkat]]; HyenaDNA is almost switched off (0.03 or less).
 
     Its identity ({{v:fusion_attention_linear:pds_cosine:all}}) is below that of the kNN version, and its
-    [[metric:delta_pearson]] ({{v:fusion_attention_linear:delta_pearson:all}}) is below Train Mean's. A hypothesis:
+    [[metric:delta_pearson]] ({{v:fusion_attention_linear:delta_pearson:all}}) is below Train Mean's on average
+    (clearly in [[line:rpe1]] and [[line:hepg2]], about level in [[line:k562]] and [[line:jurkat]]). A hypothesis:
     the cell-trained shift (one PCA-50 shift per knockdown, the same per-gene factor for every emitted control cell)
     loses the pattern; trained on pseudobulk log-ratios ([[model:fusion_attention_mean_linear]]) the same network
     recovers the pattern and gives the lowest error on the site, but not identity. See

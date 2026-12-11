@@ -45,5 +45,3 @@ The leave-one-out runs exist for seed 0 only, so they are compared here with the
   Differences smaller than the base run's spread between seeds (about 0.003 on pds cosine) are not
   meaningful.
 - Control runs were scored with the fast metric set: they have **no DE metrics** and no combined scores.
-- Similar control runs exist for concatenation with the ridge head and for concatenation with a linear head;
-  they are in the [[page:fusion/all-runs|All runs]] table.

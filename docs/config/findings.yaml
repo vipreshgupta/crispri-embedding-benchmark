@@ -50,14 +50,18 @@ findings:
     link: single/ranking
 
   - id: fusion-small-gain
-    title: Fusion adds a little
+    title: Fusion lowers the error, not the identity gap
     text: >-
-      The best fusion on identity, [[model:fusion_mkl_knn]] ({{v:fusion_mkl_knn:pds_cosine:all}}), is 0.01
-      to 0.02 above STRING alone in every line; most fusions stay at STRING's level. The error falls most
-      with a head trained on pseudobulks: [[metric:pooled_r2]]
-      {{v:fusion_attention_mean_linear:pooled_r2:all}} for [[model:fusion_attention_mean_linear]], against
-      {{v:string_functional:pooled_r2:all}} for STRING alone.
-    value: {set: fusion_mkl_knn, metric: pds_cosine, line: all}
+      The best fusion on identity over the four lines, [[model:fusion_attention_knn]]
+      ({{v:fusion_attention_knn:pds_cosine:all}}), reaches the level of STRING alone
+      ({{v:string_functional:pds_cosine:all}}) but not more. The error falls: on average every fusion with the
+      kNN head has a higher [[metric:pooled_r2]] than STRING alone ({{v:string_functional:pooled_r2:all}};
+      concatenation only level with it in [[line:k562]] and [[line:jurkat]]), and a head trained on
+      pseudobulks more so, in every line: {{v:fusion_attention_mean_linear:pooled_r2:all}} for
+      [[model:fusion_attention_mean_linear]]; ridge
+      trained the same way on the plain concatenation, with no network, reaches
+      {{v:fusion_concat_mean_ridge:pooled_r2:all}}.
+    value: {set: fusion_attention_knn, metric: pooled_r2, line: all}
     link: fusion/matrix
     anchor: key-contrasts
 
@@ -69,7 +73,8 @@ findings:
       the kNN head reaches
       {{v:fusion_attention_knn:delta_pearson:all}} on [[metric:delta_pearson]]; the linear head trained on
       single cells only {{v:fusion_attention_linear:delta_pearson:all}}, below Train Mean
-      ({{v:train_mean:delta_pearson:all}}). Trained on pseudobulks, the same network recovers
+      ({{v:train_mean:delta_pearson:all}}; clearly in [[line:rpe1]] and [[line:hepg2]], about level in
+      [[line:k562]] and [[line:jurkat]]). Trained on pseudobulks, the same network recovers
       ({{v:fusion_attention_mean_linear:delta_pearson:all}}).
     value: {set: fusion_attention_knn, metric: delta_pearson, line: all}
     link: fusion/heads
@@ -77,8 +82,8 @@ findings:
   - id: depmap-strength
     title: DepMap knows how strong, partly
     text: >-
-      [[model:depmap_1178]] matches the large-scale layout of the responses best on QSI and TSI (QSI about
-      0.59) but shares few close neighbours with them, and predicts less well than STRING. Part of its
+      [[model:depmap_1178]] matches the large-scale layout of the responses best on QSI and TSI (QSI 0.57
+      to 0.63) but shares few close neighbours with them, and predicts less well than STRING. Part of its
       global lead is response strength: its essentiality follows how strongly a knockdown changes the cells
       (Spearman −0.45 to −0.60), not which genes change. Shared neighbours, not global layout, track the
       benchmark ([[page:alignment/vs-prediction|Alignment vs prediction]]).
