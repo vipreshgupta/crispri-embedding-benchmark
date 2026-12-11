@@ -365,8 +365,8 @@ sections:
             id: depmap-strength
             title: How well each embedding predicts response strength
             source_data: depmap-strength
-            howto: One bar per embedding - the cross-validated Spearman correlation between predicted and real log response strength, per cell line. 0 = no information about strength. Hover a bar for its numbers; click for the model.
-            source: 5-fold cross-validated ridge from each embedding to log response strength (Spearman).
+            howto: One bar per embedding - the cross-validated Spearman correlation between predicted and real response strength (sampling noise removed), per cell line. 0 = no information about strength. Hover a bar for its numbers; click for the model.
+            source: 5-fold cross-validated ridge from each embedding to the rank of the response strength (Spearman).
           - {type: markdown, src: alignment/depmap_more.md}
       - id: pairs
         label: Embedding vs embedding

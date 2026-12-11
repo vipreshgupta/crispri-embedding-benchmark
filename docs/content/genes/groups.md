@@ -8,13 +8,14 @@ A single knockdown's [[metric:pds_cosine]] says as much about the knockdown as a
 
 - **Strong responses are easy for everyone.** The stronger a knockdown's response, the higher even Train
   Mean scores on it, although Train Mean knows nothing about the gene. The Spearman correlation between
-  response strength and Train Mean's pds is 0.67 in [[line:k562]], 0.86 in [[line:rpe1]], 0.81 in
-  [[line:hepg2]] and 0.65 in [[line:jurkat]]. In RPE1, Train Mean's pds rises from about 0.19 in the
+  response strength and Train Mean's pds is 0.69 in [[line:k562]], 0.86 in [[line:rpe1]], 0.83 in
+  [[line:hepg2]] and 0.68 in [[line:jurkat]]. In RPE1, Train Mean's pds rises from about 0.19 in the
   weakest quarter of the knockdowns to about 0.81 in the strongest.
-- **The gain of a good embedding is roughly flat across strength.** STRING's gain over Train Mean is
-  about the same in every strength quarter (K562: +0.17, +0.21, +0.21, +0.18 from the weakest to the
-  strongest quarter); its correlation with strength is close to 0 in K562, HepG2 and Jurkat (0.05 to
-  0.09) and 0.23 in RPE1. So the raw per-knockdown score mostly tells you how strong the response is; the gain tells you
+- **The gain of a good embedding varies far less with strength than the raw score.** From the weakest
+  to the strongest quarter, Train Mean's pds rises 2.4- to 4.2-fold, while STRING's gain over Train Mean
+  stays in a narrow band (K562: +0.15, +0.21, +0.22, +0.19 from the weakest to the strongest quarter). The
+  gain is smallest in the weakest quarter in every line, and its correlation with strength is close to 0
+  in K562, HepG2 and Jurkat (0.07 to 0.10) and 0.24 in RPE1. So the raw per-knockdown score mostly tells you how strong the response is; the gain tells you
   what the embedding adds.
 
 That is why the tables show the **paired gain over Train Mean** and not the raw score. The same caution
@@ -22,14 +23,17 @@ applies to the [[page:single/distributions|per-knockdown spread]] and the
 [[page:genes/explorer|gene explorer]]: a high value there is not, on its own, a sign that the embedding
 "knows" that gene.
 
-## Large groups of similar knockdowns cap pds
+## Weak responses cap pds
 
-pds asks whether the prediction is closer to its own knockdown than to every other knockdown. When many
-knockdowns have nearly the same response, even a prediction of the right kind of response is about as
-close to the other members as to its own, so it cannot rank its own first. In RPE1, 344 knockdowns form
-one group named "Mitochondrial Translation", with weak and alike responses (the weakest group of the
-line); STRING's mean pds there is only about 0.26 (Train Mean about 0.18). Most likely the members simply cannot be told apart: a low pds in
-such a group does not mean that the kind of response was missed.
+pds asks whether the prediction is closer to its own knockdown's real response than to the other
+knockdowns' (a random prediction scores 0.5 on average). A weak measured response is mostly sampling
+noise, so even a prediction of the right kind of response is far from it, and closer to many stronger
+responses of other knockdowns. In RPE1, 344 knockdowns form one group named "Mitochondrial Translation",
+the weakest group of the line; STRING's mean pds there is only about 0.26 (Train Mean about 0.18), below
+the 0.5 of a random prediction. The group's size cannot explain this: even if every prediction were closer
+to all the other members of its group than to any other knockdown, its pds would still be at least about
+0.77 (1 − 343/1,498). Most of the drop comes from the weak, noise-dominated responses, so a low pds here
+does not by itself show that the embedding missed the kind of response.
 
 ## Which groups gain most
 

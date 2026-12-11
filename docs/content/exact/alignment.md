@@ -11,7 +11,7 @@ $\ell_{cg} = \ln(1 + 10^4\,x_{cg}/N_c)$, with $x_{cg}$ its counts and $N_c$ its 
 (the same normalisation the models see). For each knockdown $p$ the delta $y_{pg} = \bar\ell_{pg} - \bar\ell_{\mathrm{ctrl},g}$ over
 the gene panel, where $\bar\ell_p$ is the mean of $\ell$ over **all** the knockdown's cells and
 $\bar\ell_{\mathrm{ctrl}}$ the same over all control cells - not only the evaluation cells (K562: a median of
-109 cells per knockdown and 10,691 control cells, against at most 50 and 4,000). No pseudocount other than
+108 cells per compared knockdown and 10,691 control cells, against at most 50 and 4,000). No pseudocount other than
 log1p's 1 and no log of a ratio of means (the log-ratio of means, form R2, used until 10 Dec 2026, gives
 values that differ by 0.005 in the median and 0.052 at most, held-out CCA moving most, with the same
 leader of every measure in every line, among the single embeddings and among all twelve spaces).
@@ -25,11 +25,11 @@ CCA (with the ridge the line's CCA runs chose most often) and Procrustes onto ST
 **The measures** (cosine distance $d$ wherever a distance is needed):
 
 - *Shared neighbours* (`embpy.tl.mutual_knn`, $k = 10$): $\frac{1}{n}\sum_i |N_X(i) \cap N_Y(i)| / k$, with
-  $N(i)$ the 10 nearest knockdowns of $i$. Chance is about $10/(n-1)$.
+  $N(i)$ the 10 nearest knockdowns of $i$. Chance $10/(n-1)$.
 - *TSI* (`embpy.tl.tsi`, exact): over all triplets $(i, j, l)$, the share where both spaces agree on
   whether $j$ or $l$ is closer to the anchor $i$. Chance 0.5.
-- *QSI* (`embpy.tl.qsi`): over pairs of knockdown pairs $\{(i,j), (k,l)\}$, the share where both spaces
-  agree on which pair is further apart; 20,000 sampled quadruplets (seed 0). Chance 0.5.
+- *QSI* (`embpy.tl.qsi`, exact): over all pairs of knockdown pairs $\{(i,j), (k,l)\}$, the share where both
+  spaces agree on which pair is further apart (computed exactly through a Kendall-tau count). Chance 0.5.
 - *Linear CKA* (`embpy.tl.linear_cka`): with column-centred $\tilde X, \tilde Y$,
   $\lVert \tilde Y^\top \tilde X \rVert_F^2 / (\lVert \tilde X^\top \tilde X \rVert_F\, \lVert \tilde Y^\top \tilde Y \rVert_F)$.
 - *Procrustes similarity*: $X$ and $Y$ centred and scaled to unit Frobenius norm, then
@@ -40,12 +40,14 @@ CCA (with the ridge the line's CCA runs chose most often) and Procrustes onto ST
   the canonical directions taken from the SVD of $W_X C_{XY} W_Y$; on the second half the correlation of each
   of the top 10 pairs of projections is computed and averaged. Done both ways and averaged.
 
-**Chance for CKA, Procrustes and CCA.** These have no closed-form chance level; the reference is a
-shuffled-gene null: the same measure with one embedding's genes permuted (a fixed random permutation).
+**Chance levels.** TSI and QSI 0.5 and shared neighbours $k/(n-1)$: the exact expected values when one
+space's knockdowns are shuffled. CKA, Procrustes and CCA have no closed form, and their chance depends on
+the dimensions and spectrum of the two tables; so each value gets its own: the mean of the same measure
+over 50 random shuffles of the response's knockdowns (the same 50 shuffles for every space of a line), and
+for a pair of embeddings over 50 shuffles of the second embedding's genes.
 
-**Software.** All six measures are embpy's functions (module `embpy.tl.alignment`). Shared neighbours,
-TSI, QSI and CKA come from embpy's main version, called through
-`embpy_repro.analysis.unsupervised.compare_embeddings`. Procrustes similarity (`procrustes_similarity`) and
+**Software.** All six measures are embpy's functions (module `embpy.tl.alignment`), called directly.
+Shared neighbours, TSI, QSI and CKA come from embpy's main version. Procrustes similarity (`procrustes_similarity`) and
 held-out CCA (`cca_sharing` with 10 components, ridge 0.1, no extra PCA and the two halves above as its two
 folds) come from embpy's branch `feat/alignment-sharing`, not yet merged into main. They give the same values
 as the NumPy code used before (largest difference 4 × 10⁻¹⁴).

@@ -26,18 +26,23 @@ colour scale per measure. The three measures go from local to global:
   responses (mean of the four lines) - about 14 times chance (about 0.008). This matches the benchmark:
   the kNN head borrows cells from the nearest genes, and STRING is also the strongest single predictor
   ([[page:alignment/vs-prediction|Alignment vs prediction]]).
-- **DepMap is the best on the ordinal global measures** (QSI about 0.59, and TSI, in every line) but weak
+- **DepMap is the best on the ordinal global measures** (QSI 0.57 to 0.63, and TSI, in every line) but weak
   locally. Its large-scale layout follows partly how strongly a knockdown changes the cells - see
   [[page:alignment/depmap|Why DepMap is global]].
-- **Sequence embeddings align weakly.** [[model:esm2_650m]] is a little above chance on every measure,
-  [[model:hyenadna]] at chance - in line with their prediction results (ESM2 small but clear, HyenaDNA
+- **Sequence embeddings align weakly.** [[model:esm2_650m]] is a little above chance on these three
+  measures (shared neighbours 0.025 to 0.034, TSI and QSI 0.506 to 0.511),
+  [[model:hyenadna]] at or barely above chance - in line with their prediction results (ESM2 small but clear, HyenaDNA
   none).
-- **Fused spaces combine both**: they keep most of STRING's local agreement and gain part of DepMap's
-  global one.
+- **The concatenation and Procrustes fused spaces combine both**: they keep 76 to 97% of STRING's shared
+  neighbours and recover 30 to 58% of DepMap's lead over STRING on QSI. The CCA fused space keeps 91 to
+  99% of STRING's shared neighbours but gains little global agreement (on QSI none in [[line:k562]] and
+  [[line:jurkat]], 12 to 14% of DepMap's lead in [[line:rpe1]] and [[line:hepg2]]).
 
 ## Caveats
 
 - Alignment uses the real responses of all knockdowns at once; it explains *why* embeddings predict well or
   badly but is not itself a prediction score.
 - Only the nine fusion embeddings are included so far; the other single embeddings are planned.
-- QSI is estimated from 20,000 sampled pairs of gene pairs; the other measures are exact.
+- Nothing is sampled except held-out CCA, which fits on one random half of the genes and tests on the
+  other (and the other way round); TSI and QSI are exact (QSI over every pair of gene pairs). The chance levels of CKA,
+  Procrustes and CCA are means over 50 shuffles of the genes, one per space and line.

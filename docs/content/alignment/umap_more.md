@@ -14,8 +14,8 @@
 
 Start with the real responses: the coloured groups are knockdowns with similar effects. Then switch to
 [[model:string_functional]]: if the colours stay together, the embedding puts genes with similar effects
-close together - which is what the kNN head needs. Compare with [[model:hyenadna]], which is at chance on
-every alignment measure. For [[model:depmap_1178]], also try colouring by response strength (see
+close together - which is what the kNN head needs. Compare with [[model:hyenadna]], which is at or barely above
+chance on every alignment measure. For [[model:depmap_1178]], also try colouring by response strength (see
 [[page:alignment/depmap|Why DepMap is global]]).
 
 ## How the map is made
@@ -32,7 +32,10 @@ every alignment measure. For [[model:depmap_1178]], also try colouring by respon
   genes on the map as background, over terms with 5 to 300 of them. A group whose best term has p ≥ 10⁻⁴,
   or fewer than 3 of its genes in the term, is labelled "no clear GO theme". The silhouette of a group
   says how well it is separated (−1 to 1).
-- **Response strength**: the log of the length of the knockdown's delta vector.
+- **Response strength**: the length of the knockdown's delta vector with its expected sampling noise
+  removed, sqrt(max(‖delta‖² − noise², 0)), where noise² is the sum over genes of the knockdown's and the
+  control cells' variance divided by their number of cells. 0 = no response above the noise (about 2 to 4%
+  of the knockdowns, 21 to 48 per line). Without the correction, weak knockdowns are ordered mostly by noise and cell count.
 
 ## Caveats
 
@@ -42,6 +45,6 @@ every alignment measure. For [[model:depmap_1178]], also try colouring by respon
   640 to 777 GO terms tested per line (the terms with 5 to 300 genes on the map), and the background is
   only the genes on the map (essential genes). Some
   names rest on a few genes of a large group: in [[line:rpe1]] a group of 64 knockdowns is named after a
-  term that only 5 of them share, and the group itself is poorly separated (silhouette −0.05). Two groups
-  can share the same term, and a term describes only part of a group's genes. Hover a group name for how
+  term that only 5 of them share, and the group itself is poorly separated (silhouette −0.05). A term
+  describes only part of a group's genes. Hover a group name for how
   many of its genes are in the term.
