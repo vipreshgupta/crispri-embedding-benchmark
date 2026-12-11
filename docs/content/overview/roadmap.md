@@ -11,22 +11,18 @@ Done so far for S2:
 
 - 20 single embeddings with kNN and ridge heads, settings chosen in nested cross-validation
   ([[page:single/matrix|results]]);
-- 28 fusion runs combining nine embeddings in 14 different ways, plus control runs
-  ([[page:fusion/matrix|results]]);
+- 13 fusion runs combining nine embeddings in five ways (concatenation, CCA, Procrustes, stacking and
+  attention pooling), plus control runs ([[page:fusion/matrix|results]]);
 - the alignment of nine embeddings and three fused spaces with the real responses, and how alignment
   relates to the prediction results ([[page:alignment/vs-prediction|results]]);
-- results by response strength and response group ([[page:genes/groups|Predictable knockdowns]]);
-- an identity-loss test of attention pooling on [[line:k562]]: it did not help
-  ([[page:fusion/attention|results]]).
+- results by response strength and response group ([[page:genes/groups|Predictable knockdowns]]).
 
 ## Next steps, and the finding behind each
 
 | Finding | Next step |
 |---|---|
 | Settings are chosen by energy distance but scored on pds; this picks DepMap in RPE1, where STRING alone is better. | Also select on pds (or a mix of metrics) and compare the outcomes. |
-| [[model:fusion_mkl_knn]], a weighted kernel average with the kNN head, is the best fusion on identity. | Learn the kernels (or the kernel weights) directly for the kNN head. |
 | Training the attention network on pseudobulk log-ratios restores the pattern and gives the lowest error, but not identity. | A shift head trained on pseudobulk targets with a kNN-like read-out, to get the error of one and the identity of the other. |
-| The identity term in the loss made the linear head worse and left the kNN version about unchanged. | Drop it, or try it on the embedding the kNN head uses rather than on the shift. |
 | Per-knockdown pds rises with response strength, for Train Mean and the embeddings alike ([[page:genes/groups\|Predictable knockdowns]]). | Report metrics within strength strata, so that a gain is not read as a change in which knockdowns are easy. |
 
 ## Planned
