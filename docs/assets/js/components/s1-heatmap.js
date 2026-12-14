@@ -146,20 +146,11 @@ function overviewLegend(ctx) {
   ];
 }
 
-/** Bar scale of the 4-line means, as in the S1 presentation (higher: from chance; lower: around the spread). */
+/** Bar scale of the 4-line means: bar length = the value, from the chance level (PDS: 0.5) or else from 0. */
 function barScale(m, means) {
+  const base = isNum(m.chance) ? m.chance : 0;
   const hi = Math.max(...means);
-  const lo = Math.min(...means);
-  let base;
-  let top;
-  if (m.direction === 'lower') {
-    const span = hi - lo;
-    base = hi + 0.25 * span;
-    top = lo - 0.25 * span;
-  } else {
-    base = isNum(m.chance) ? m.chance : 0;
-    top = hi + 0.08 * (hi - base);
-  }
+  const top = hi + 0.08 * (hi - base);
   return (v) => (top === base ? 1 : clamp01((v - base) / (top - base)));
 }
 

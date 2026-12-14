@@ -345,7 +345,7 @@ sections:
             mode: overview
             title: Every metric at a glance
             intro: The six metrics - three of Cell Eval 2 and three of the Virtual Cell Challenge - for each method, with its best embedding, in each held-out line.
-            howto: One block per metric; its header says which direction is better and where the metric comes from. Rows are the methods, the cross-line mean under the line; columns are the four held-out lines. The colour compares the rows within each line column (strongest = best of the rows; for the errors, lower is better). The bar on the right is the mean of the four lines, with dashed marks for the training average (grey) and the cross-line mean (gold). Switch the test set above the table. Hover a cell for mean ± SD, seeds and knockdowns; click it for every detail.
+            howto: One block per metric; its header says which direction is better and where the metric comes from. Rows are the methods, the cross-line mean under the line; columns are the four held-out lines. The colour compares the rows within each line column (strongest = best of the rows; for the errors, lower is better). The bar on the right is the mean of the four lines; its length is the value itself (PDS from 0.5 = a guess, the other metrics from 0), so for the errors a shorter bar is better. Dashed marks show the training average (grey) and the cross-line mean (gold). Switch the test set above the table. Hover a cell for mean ± SD, seeds and knockdowns; click it for every detail.
             source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table; Cell Eval 2 per-knockdown metrics.
             metrics: [pds_cosine, delta_pearson, delta_mse, pds_l1, delta_mae, de_wilcoxon_overlap]
             set: any
