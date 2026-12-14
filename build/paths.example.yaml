@@ -1,6 +1,6 @@
 # Copy to build/paths.local.yaml (not committed) and point to your local copies of the results.
-# Environment variables SITE_RESULTS_ROOT, SITE_EMBEDDINGS_DIR, SITE_ALIGNMENT_DIR, SITE_GENESETS_DIR and
-# SITE_COUNTS_DIR override these.
+# Environment variables SITE_RESULTS_ROOT, SITE_EMBEDDINGS_DIR, SITE_ALIGNMENT_DIR, SITE_GENESETS_DIR,
+# SITE_COUNTS_DIR, SITE_S1_TIDY and SITE_S1_DIR override these.
 
 # Output root of the benchmark runs: one folder per cell line (replogle_nadig_k562, ...) with
 # singlecell/, cell_benchmark/ and fusion_benchmark/ inside.
@@ -20,3 +20,12 @@ genesets_dir: /path/to/genesets
 # hepg2.h5ad, jurkat.h5ad). Needed only to recompute the real response (build/delta.py), which averages
 # log-normalised expression over all cells of each knockdown and all control cells.
 counts_dir: /path/to/replogle_nadig/counts
+
+# S1 (seen knockdown, unseen cell line). The tidy table of the S1 summaries: one row per line, test set, unit and
+# metric (columns line, test_set, unit, model, embedding, metric, mean, sd, n_seeds; energy selection only), with
+# s1_overview.csv (the at-a-glance rows) in the same folder.
+s1_tidy: /path/to/s1_tidy.csv
+
+# The S1 report folder: splits.csv, energy_vs_mse/alphas.csv, ctx_2026-12-14/ctx_choices.csv,
+# knn_2026-12-13/knn_choices.csv and checks/check_v2.log.
+s1_dir: /path/to/s1_report

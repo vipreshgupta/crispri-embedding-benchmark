@@ -64,6 +64,12 @@ SOURCES: list[tuple[str, bool, list[str], str]] = [
      "Gain over Train Mean by response-strength quartile and response group (spaces gene set)"),
     ("alignment_vs_prediction", False, ["alignment_vs_prediction.json"],
      "Alignment with the real responses vs benchmark result per embedding and fused space, with Spearman rho"),
+    # S1: seen knockdown, unseen cell line (leave one line out)
+    ("s1", False, ["s1/scores.json"],
+     "S1 (unseen line): mean over seeds per model, embedding, held-out line, test set and metric, the chosen "
+     "settings, the splits and the checks"),
+    ("s1_umap", True, ["s1/umap_*.json"],
+     "S1 UMAPs: the same knockdown in four lines, and measured vs predicted changes in each held-out line"),
 ]
 MANIFEST = "manifest.json"
 
