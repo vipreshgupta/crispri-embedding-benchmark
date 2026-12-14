@@ -19,6 +19,7 @@ Exit code: 0 when everything passes, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import json
 import contextlib
 import socket
 import subprocess
@@ -62,6 +63,13 @@ MARKS = {
     "data-table": ("css", "tbody tr[tabindex='0'] > td:first-child"),
     # markdown has no marks of its own; its live macros / terms are tested when there are any
     "markdown": ("css-optional", ".is-interactive"),
+    # S1 (seen knockdown, unseen cell line)
+    "s1-heatmap": ("css", "td.is-interactive"),
+    "s1-table": ("css", "td.is-interactive"),
+    "s1-kpis": ("css", ".is-interactive"),
+    "s1-findings": ("css-optional", ".is-interactive"),  # cards without a big number have no mark
+    "s1-umap": ("plotly", ".s1u-plot"),
+    "s1-markdown": ("css-optional", ".is-interactive"),
 }
 
 #: pixel position (client coordinates) of the first visible data point of a Plotly graph
@@ -439,6 +447,72 @@ def test_details(page, base: str) -> PageResult:
     return res
 
 
+def test_s1(page, base: str) -> PageResult:
+    """The S1 tab: cell counts of both heatmaps, the test-set switch, a number against scores.json, both UMAPs
+    and the gene search, and no console errors on the way."""
+    res = PageResult("S1 tab", "light")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    errors: list[str] = []
+
+    def on_console(msg):
+        if msg.type == "error" and not any(k in msg.text.lower() for k in IGNORED_CONSOLE):
+            errors.append(msg.text[:200])
+
+    page.on("console", on_console)
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {str(e)[:200]}"))
+    raw = json.loads((DOCS / "data" / "s1" / "scores.json").read_text(encoding="utf-8"))
+    n_lines, n_metrics = len(raw["lines"]), len(raw["metrics"])
+    n_overview = len(raw["overview"])  # the methods, the cross-line mean last (under the separator)
+    try:
+        page.goto(f"{base}?n=s1#/s1/summary", wait_until="domcontentloaded")
+        wait_ready(page)
+        glance = page.wait_for_selector(".bm.s1")
+        count = "(sel) => document.querySelectorAll(sel).length"
+        cells = page.evaluate(count, ".bm.s1 td.bm-v[data-kind='line']")
+        sums = page.evaluate(count, ".bm.s1 td.bm-sum")
+        res.check(cells == n_overview * n_lines * n_metrics, f"at a glance: {cells} line cells, expected {n_overview * n_lines * n_metrics}")
+        res.check(sums == n_overview * n_metrics, f"at a glance: {sums} mean bars, expected {n_overview * n_metrics}")
+        # one number against the data file: the cross-line mean, K562, PDS (cosine), both test sets
+        li, mi = raw["lines"].index("k562"), [m["id"] for m in raw["metrics"]].index("pds_cosine")
+        ui = [u["id"] for u in raw["units"]].index("copy")
+        for set_id, label in (("any", "any"), ("all4", "all 4")):
+            if set_id == "all4":
+                btn = page.locator(".block", has=page.locator(".bm.s1")).get_by_role("radio", name=label, exact=True).first
+                btn.click()
+                page.wait_for_timeout(300)
+                res.check(page.evaluate(count, ".bm.s1 td.bm-v[data-kind='line']") == cells, "at a glance: the cell count changes with the test set")
+            si = [x["id"] for x in raw["sets"]].index(set_id)
+            want = next(r[4] for r in raw["rows"] if r[0] == ui and r[1] == li and r[2] == si and r[3] == mi)
+            got = page.evaluate("() => document.querySelector(\".bm.s1 tbody.bm-block tr[data-unit='copy'] td.bm-v[data-zc='k562']\")?.innerText.trim()")
+            res.check(got == f"{want:.3f}", f"at a glance ({set_id}): cross-line mean K562 PDS shows {got!r}, scores.json has {want:.3f}")
+
+        page.goto(f"{base}?n=s1#/s1/embeddings", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_selector(".bm.s1-emb")
+        n_emb = len(raw["embeddings"])
+        emb_cells = page.evaluate(count, ".bm.s1-emb tr[data-emb] td.bm-v:not(.s1-mean)")
+        res.check(emb_cells == n_emb * 4 * n_lines, f"every embedding: {emb_cells} line cells, expected {n_emb * 4 * n_lines}")
+
+        page.goto(f"{base}?n=s1#/s1/umap", wait_until="domcontentloaded")
+        wait_ready(page)
+        plots = page.query_selector_all(".s1u-plot.js-plotly-plot")
+        if res.check(len(plots) == 2, f"UMAP page: {len(plots)} maps drawn, expected 2"):
+            traces = [gd.evaluate("(gd) => (gd._fullData || []).filter(t => t.visible === true && t.hoverinfo !== 'skip' && (t.x || []).length).length") for gd in plots]
+            res.check(traces[0] >= n_lines, f"four-line map: {traces[0]} visible traces with points")
+            res.check(traces[1] >= 2, f"measured-vs-predicted map: {traces[1]} visible traces with points")
+            gene = json.loads((DOCS / "data" / "s1" / "umap_lines.json").read_text(encoding="utf-8"))["genes"][0]
+            box = page.query_selector_all(".s1u .ui-search-input")[0]
+            box.fill(gene)
+            box.press("Enter")
+            page.wait_for_timeout(400)
+            sel = page.evaluate("() => (document.querySelector('.s1u-selected')?.innerText || '').trim()")
+            res.check(gene in sel, f"four-line map: searching {gene} does not mark it ({sel[:60]!r})")
+        res.check(not errors, f"console errors on the S1 pages: {errors[:3]}")
+    finally:
+        page.remove_listener("console", on_console)
+    return res
+
+
 # ------------------------------------------------------------------------------------------ main
 
 def main() -> int:
@@ -528,6 +602,16 @@ def main() -> int:
                     results.append(dr)
                     print(f"  {'ok  ' if not dr.failures else 'FAIL'} exact details (closed by default, open on click)"
                           + ("" if not dr.failures else "  <- " + "; ".join(dr.failures[:3])), flush=True)
+                if theme == themes[0] and (not args.only or any(o == "s1" or o.startswith("s1/") for o in args.only)):
+                    try:
+                        s1r = test_s1(page, base)
+                    except Exception as exc:
+                        s1r = PageResult("S1 tab", theme)
+                        s1r.check(False, f"S1 test crashed: {type(exc).__name__}: {str(exc)[:200]}")
+                    s1r.seconds = 0
+                    results.append(s1r)
+                    print(f"  {'ok  ' if not s1r.failures else 'FAIL'} S1 tab (cell counts, test-set switch, UMAPs, gene search)"
+                          + ("" if not s1r.failures else "  <- " + "; ".join(s1r.failures[:3])), flush=True)
                 context.close()
         finally:
             browser.close()

@@ -18,6 +18,10 @@ environment variables as DEVELOPER.md describes). Checked, for a random sample (
 * the 4-line aggregation of the site (DEVELOPER.md, "Client-side aggregation"), the differences to Train
   Mean paired by split seed and the gap closed, re-implemented here and, with ``--browser``, compared with
   what ``window.atlas`` computes in a real browser.
+* s1/scores.json (the S1 tab): every value (mean, SD, seeds) against the S1 result table (``s1_tidy``), the
+  ridge / control-expression / kNN settings against the energy-selected choice tables and the splits
+  against ``splits.csv`` (``s1_dir``), and the labels against the label lists of the S1 tables' script
+  (``s1_tidy.py`` next to the table). ``--s1-only`` runs just this check.
 
 A stored number passes when it equals the recomputed one rounded to the digits the file keeps (6
 significant digits; 5 in knockdowns/<line>.json), with a relative slack of 1e-6.
@@ -104,14 +108,13 @@ def local_paths() -> dict[str, Path]:
     f = REPO / "build" / "paths.local.yaml"
     if f.is_file():
         cfg = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
-    env = {"results_root": "SITE_RESULTS_ROOT", "alignment_dir": "SITE_ALIGNMENT_DIR"}
+    env = {"results_root": "SITE_RESULTS_ROOT", "alignment_dir": "SITE_ALIGNMENT_DIR",
+           "s1_tidy": "SITE_S1_TIDY", "s1_dir": "SITE_S1_DIR"}
     out = {}
     for k, e in env.items():
         v = os.environ.get(e) or cfg.get(k)
         if v:
             out[k] = Path(os.path.expandvars(str(v))).expanduser()
-    if "results_root" not in out:
-        sys.exit("check_data.py: set results_root in build/paths.local.yaml or SITE_RESULTS_ROOT")
     return out
 
 
@@ -642,6 +645,93 @@ def with_suppress(fn):
         pass
 
 
+# ------------------------------------------------------------------------------------------ S1
+
+def check_s1(rep: Report, tidy_csv: Path, s1_dir: Path):
+    """docs/data/s1/scores.json against the S1 result table, the choice tables, the splits and the labels."""
+    import ast
+
+    import pandas as pd
+
+    site = load("s1/scores.json")
+    units = [u["id"] for u in site["units"]]
+    lines = site["lines"]
+    sets = [x["id"] for x in site["sets"]]
+    metrics = [m["id"] for m in site["metrics"]]
+    rows = {(units[u], lines[l], sets[t], metrics[m]): (mean, sd, n) for u, l, t, m, mean, sd, n in site["rows"]}
+
+    # every value, both ways: each site row is in the table, and each table row of a site unit is on the site
+    tidy = pd.read_csv(tidy_csv)
+    tidy = tidy[tidy["unit"].isin(units)]
+    seen = set()
+    for r in tidy.itertuples(index=False):
+        key = (r.unit, r.line, r.test_set, r.metric)
+        seen.add(key)
+        got = rows.get(key)
+        if got is None:
+            rep.add("s1 values", f"{key} missing on the site", None, float(r.mean), ok=False)
+            continue
+        rep.add("s1 values", f"{key} mean", got[0], float(r.mean))
+        rep.add("s1 values", f"{key} sd", got[1], None if pd.isna(r.sd) else float(r.sd))
+        rep.add("s1 values", f"{key} seeds", got[2], int(r.n_seeds), ok=got[2] == int(r.n_seeds))
+    for key in rows.keys() - seen:
+        rep.add("s1 values", f"{key} is on the site but not in the table", rows[key][0], None, ok=False)
+
+    # settings chosen by the energy distance
+    ch = site["choices"]
+    alphas = pd.read_csv(s1_dir / "energy_vs_mse" / "alphas.csv")
+    alphas = alphas[(alphas["selection"] == "energy") & alphas["unit"].str.startswith("emb__")]
+    ctx = pd.read_csv(s1_dir / "ctx_2026-12-14" / "ctx_choices.csv")
+    knn = pd.read_csv(s1_dir / "knn_2026-12-13" / "knn_choices.csv")
+    knn = knn[knn["selection"] == "energy"]
+    for family, table, fields in (("ridge", alphas, ("alpha", "at_grid_edge", "n_fallback")),
+                                  ("ctx", ctx, ("alpha", "at_grid_edge", "n_fallback")),
+                                  ("knn", knn, ("k", "post_id", "at_grid_edge", "n_fallback"))):
+        mine = {(c["unit"], c["line"]): c for c in ch[family]}
+        rep.add("s1 choices", f"{family}: number of choices", len(mine), len(table), ok=len(mine) == len(table))
+        for r in table.to_dict("records"):
+            c = mine.get((r["unit"], r["line"]))
+            if c is None:
+                rep.add("s1 choices", f"{family} {r['unit']} {r['line']} missing on the site", None, r[fields[0]], ok=False)
+                continue
+            for f in fields:
+                want = r[f]
+                want = bool(want) if f == "at_grid_edge" else int(want) if f in ("k", "n_fallback") else want
+                rep.add("s1 choices", f"{family} {r['unit']} {r['line']} {f}", c[f], want,
+                        ok=(same(c[f], float(want)) if f == "alpha" else c[f] == want))
+
+    # splits
+    sp = {x["line"]: x for x in site["splits"]}
+    for r in pd.read_csv(s1_dir / "splits.csv").to_dict("records"):
+        for f in ("n_train", "n_test_any", "n_test_all4", "n_excluded"):
+            rep.add("s1 splits", f"{r['line']} {f}", sp[r["line"]][f], int(r[f]), ok=sp[r["line"]][f] == int(r[f]))
+        inner = "; ".join(f"{i['validation']}: fit {i['n_fit']}, validation {i['n_validation']}" for i in sp[r["line"]]["inner"])
+        rep.add("s1 splits", f"{r['line']} inner folds", inner, r["inner"], ok=inner == r["inner"])
+    for x in site["sets"]:
+        for line, n in x["n"].items():
+            want = sp[line]["n_test_any" if x["id"] == "any" else "n_test_all4"]
+            rep.add("s1 splits", f"test set {x['id']} {line}", n, want, ok=n == want)
+
+    # labels: exactly those of the S1 tables' script
+    script = tidy_csv.with_name("s1_tidy.py")
+    if script.is_file():
+        tree = ast.parse(script.read_text(encoding="utf-8"))
+        lists = {t.id: ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+                 for t in node.targets if isinstance(t, ast.Name) and t.id in ("METRICS", "MODEL_LABEL", "EMB_LABEL")}
+        for mid, label, source, direction, chance, digits in lists["METRICS"]:
+            m = next(x for x in site["metrics"] if x["id"] == mid)
+            for f, want in (("label", label), ("source", source), ("direction", direction), ("chance", chance), ("digits", digits)):
+                rep.add("s1 labels", f"metric {mid} {f}", m.get(f), want, ok=m.get(f) == want)
+        for mid, label in lists["MODEL_LABEL"].items():
+            m = next(x for x in site["models"] if x["id"] == mid)
+            rep.add("s1 labels", f"model {mid}", m["label"], label, ok=m["label"] == label)
+        for eid, label in lists["EMB_LABEL"].items():
+            e = next(x for x in site["embeddings"] if x["id"] == eid)
+            rep.add("s1 labels", f"embedding {eid}", e["label"], label, ok=e["label"] == label)
+    else:
+        print(f"check_data: {script.name} not found next to the S1 table - S1 labels skipped")
+
+
 # ------------------------------------------------------------------------------------------ main
 
 def main() -> int:
@@ -652,9 +742,20 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0, help="random sample seed")
     ap.add_argument("--browser", nargs="?", const=sys.executable, default=None,
                     help="also compare the 4-line aggregation with window.atlas (python that has playwright)")
+    ap.add_argument("--s1-only", action="store_true", help="check only the S1 tab (docs/data/s1/scores.json)")
     args = ap.parse_args()
     rng = random.Random(args.seed)
     paths = local_paths()
+    have_s1 = "s1_tidy" in paths and "s1_dir" in paths and paths["s1_tidy"].is_file()
+    if args.s1_only:
+        if not have_s1:
+            sys.exit("check_data.py: set s1_tidy and s1_dir in build/paths.local.yaml (or SITE_S1_TIDY, SITE_S1_DIR)")
+        rep = Report()
+        print("check_data: S1 ...", flush=True)
+        check_s1(rep, paths["s1_tidy"], paths["s1_dir"])
+        return rep.print()
+    if "results_root" not in paths:
+        sys.exit("check_data.py: set results_root in build/paths.local.yaml or SITE_RESULTS_ROOT")
     cfg = yaml.safe_load((REPO / "build" / "config.yaml").read_text(encoding="utf-8"))
     models = yaml.safe_load((DOCS / "config" / "models.yaml").read_text(encoding="utf-8"))
     folders = {l["id"]: l["folder"] for l in cfg["lines"]}
@@ -677,6 +778,11 @@ def main() -> int:
     check_dataset(rep, raw, lines)
     print("check_data: aggregation ...", flush=True)
     check_aggregation(rep, sc, rng, args.browser)
+    if have_s1:
+        print("check_data: S1 ...", flush=True)
+        check_s1(rep, paths["s1_tidy"], paths["s1_dir"])
+    else:
+        print("check_data: S1 table not found (s1_tidy, s1_dir) - skipped")
     return rep.print()
 
 
