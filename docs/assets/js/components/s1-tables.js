@@ -255,21 +255,53 @@ const BUILD = {
     const kindOf = (check) => (/run's predictions/.test(check) ? 'Recomputed vs the predictions saved by the run'
       : /smoke unit/.test(check) ? 'Recomputed vs a separate small run with its own λ'
         : /choice table/.test(check) ? "Training size, fallbacks and control-expression PCA vs the run's records" : check);
-    const head = el('tr', {}, el('th', { class: 's1t-first' }, 'Held-out line'), el('th', {}, 'Prediction'), el('th', {}, 'Compared'), el('th', {}, 'Result'));
-    const rows = [];
+    // one row per prediction and kind of check, one column per held-out line ("–": no such check for that line)
+    const byKey = new Map();
     files.forEach((f) => {
       for (const v of f.validation || []) {
-        const first = el('td', { class: 's1t-first' }, ctx.registry.lineLabel(v.line));
-        let result;
-        if (v.status) result = el('span', { class: 's1t-muted' }, 'not compared: the saved file is not on the computer that built the maps');
-        else if (isNum(v.max_abs_diff)) result = [el('span', { class: v.ok ? 's1t-ok' : 's1t-bad' }, v.ok ? '✓ ' : '✗ '), `largest difference ${v.max_abs_diff === 0 ? '0' : v.max_abs_diff.toExponential(1)} over ${ctx.format.int(v.n_knockdowns)} knockdowns × ${ctx.format.int(v.n_genes)} genes`];
-        else result = [el('span', { class: v.ok ? 's1t-ok' : 's1t-bad' }, v.ok ? '✓ ' : '✗ '), v.ok ? 'the same' : 'different'];
-        ctx.ui.bind(first, textEntity(`${label(v.unit)} · ${ctx.registry.lineLabel(v.line)}`, 'UMAP check', `${kindOf(v.check)}. ${v.status ? 'Not compared: the saved predictions are not on the computer that built the maps.' : `Result: ${v.ok ? 'passed' : 'failed'}.`}${v.details_equal ? ` Compared: ${Object.keys(v.details_equal).join(', ').replace(/_/g, ' ')}.` : ''}`, `s1|val|${v.line}|${v.check}`),
-          { title: label(v.unit), subtitle: ctx.registry.lineLabel(v.line), note: kindOf(v.check) });
-        rows.push(el('tr', {}, first, el('td', {}, label(v.unit)), el('td', { class: 's1t-wrap-text' }, kindOf(v.check)), el('td', { class: 's1t-wrap-text' }, result)));
+        const key = `${v.unit}|${kindOf(v.check)}`;
+        if (!byKey.has(key)) byKey.set(key, { unit: v.unit, kind: kindOf(v.check), by: {} });
+        byKey.get(key).by[v.line] = v;
       }
     });
-    wrap.append(table(ctx, head, rows), el('p', { class: 's1t-note' }, files[0]?.method?.predictions || ''));
+    const head = el('tr', {}, el('th', { class: 's1t-first' }, 'Prediction'), el('th', {}, 'Compared'),
+      ...s1.lines.map((l) => el('th', {}, ctx.registry.lineLabel(l))));
+    const cell = (r, line) => {
+      const v = r.by[line];
+      if (!v) return el('td', { class: 's1t-muted' }, '–');
+      let content;
+      let text;
+      if (v.status) {
+        content = el('span', { class: 's1t-muted' }, 'not compared');
+        text = 'Not compared: the predictions saved by the run for this line are not on the computer that built the maps.';
+      } else if (isNum(v.max_abs_diff)) {
+        content = [el('span', { class: v.ok ? 's1t-ok' : 's1t-bad' }, v.ok ? '✓ ' : '✗ '), v.max_abs_diff === 0 ? 'identical' : `≤ ${v.max_abs_diff.toExponential(1)}`];
+        text = `Largest difference ${v.max_abs_diff === 0 ? '0' : v.max_abs_diff.toExponential(1)} over ${ctx.format.int(v.n_knockdowns)} knockdowns × ${ctx.format.int(v.n_genes)} genes: ${v.ok ? 'passed' : 'failed'}.`;
+      } else {
+        content = [el('span', { class: v.ok ? 's1t-ok' : 's1t-bad' }, v.ok ? '✓ ' : '✗ '), v.ok ? 'the same' : 'different'];
+        text = `${v.ok ? 'Passed' : 'Failed'}.${v.details_equal ? ` Compared: ${Object.keys(v.details_equal).join(', ').replace(/_/g, ' ')}.` : ''}`;
+      }
+      const td = el('td', {}, content);
+      ctx.ui.bind(td, textEntity(`${label(r.unit)} · ${ctx.registry.lineLabel(line)}`, 'UMAP check', `${r.kind}. ${text}`, `s1|val|${line}|${r.unit}|${r.kind}`),
+        { title: label(r.unit), subtitle: ctx.registry.lineLabel(line), note: `${r.kind}. ${text}` });
+      return td;
+    };
+    // the measured references first (cross-line mean, training average, the donors in line order), then the models,
+    // then the checks against the small separate runs
+    const kindRank = (k) => (/saved by the run/.test(k) ? 0 : /run's records/.test(k) ? 1 : 2);
+    const refs = ['copy', 'train_mean', ...s1.lines.map((l) => `copy_${l}`)];
+    const unitRank = (u) => (refs.includes(u) ? refs.indexOf(u) : refs.length);
+    const ordered = [...byKey.values()].map((r, i) => ({ r, i }))
+      .sort((a, b) => kindRank(a.r.kind) - kindRank(b.r.kind) || unitRank(a.r.unit) - unitRank(b.r.unit) || a.i - b.i)
+      .map((x) => x.r);
+    const rows = ordered.map((r) => el('tr', {},
+      el('td', { class: 's1t-first' }, label(r.unit)),
+      el('td', { class: 's1t-wrap-text' }, r.kind),
+      ...s1.lines.map((l) => cell(r, l))));
+    const notCompared = [...byKey.values()].some((r) => Object.values(r.by).some((v) => v.status));
+    const notes = [notCompared ? '"Not compared": the predictions the run saved for that line are not on the computer that built the maps. Their training sizes, fallbacks and control-expression PCA match the run\'s records in every line.' : '',
+      files[0]?.method?.predictions || ''].filter(Boolean);
+    wrap.append(table(ctx, head, rows), ...notes.map((t) => el('p', { class: 's1t-note' }, t)));
   },
 
   models(wrap, block, ctx, s1) {
