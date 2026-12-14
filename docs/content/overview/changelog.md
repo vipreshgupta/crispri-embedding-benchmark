@@ -1,4 +1,4 @@
-## 15 Dec 2026 - new tab: S1, a seen knockdown in an unseen cell line
+## 14 Dec 2026 - new tab: S1, a seen knockdown in an unseen cell line
 
 - **S1 · unseen line.** Each of the four lines is held out in turn; ridge (with and without the line's
   control expression) and kNN learn from the other three lines and predict the knockdowns the held-out
