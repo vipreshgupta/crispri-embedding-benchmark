@@ -332,7 +332,7 @@ sections:
           - {type: s1-markdown, src: s1/summary.md}
           - type: s1-kpis
             title: Headline numbers
-            intro: PDS (cosine), mean of the four held-out lines on the "any" test set; the small bars are the four lines. 0.5 = a guess.
+            intro: PDS (cosine), mean of the four held-out lines on the "any" test set. The small bars are the four lines, all on one scale from 0.5 (a guess) to the highest value.
             items:
               - {label: Cross-line mean, unit: copy, metric: pds_cosine, compare: train_mean}
               - {label: Ridge · DepMap, model: emb, metric: pds_cosine, compare: train_mean}

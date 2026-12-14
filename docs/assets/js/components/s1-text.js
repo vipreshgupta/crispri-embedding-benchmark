@@ -67,6 +67,23 @@ registerComponent('s1-kpis', {
     const items = asArray(block.items);
     if (!items.length) throw new Error('s1-kpis: the block needs `items` ([{label, unit | model, metric, set}]).');
     const grid = el('div', { class: 'kpi-grid' });
+    // one bar scale per metric for the whole block (chance level, else 0, to the largest value of any card),
+    // so that the cards can be compared and tiny differences around the chance level stay tiny
+    const scales = new Map();
+    for (const it of items) {
+      const unit = it.unit ? String(it.unit) : s1.overviewUnit(String(it.model || ''));
+      const m = s1.metric(String(it.metric || 'pds_cosine'));
+      const set = s1.set(it.set) ? it.set : s1.sets[0].id;
+      const mv = m && s1.unit(unit) ? s1.mean4(unit, set, m.id) : null;
+      if (!mv) continue;
+      const base = isNum(m.chance) ? m.chance : 0;
+      const sc = scales.get(m.id) || { lo: base, hi: base };
+      for (const p of mv.per) {
+        sc.lo = Math.min(sc.lo, p.v.mean);
+        sc.hi = Math.max(sc.hi, p.v.mean);
+      }
+      scales.set(m.id, sc);
+    }
     for (const it of items) {
       const unit = it.unit ? String(it.unit) : s1.overviewUnit(String(it.model || ''));
       const u = s1.unit(unit);
@@ -94,10 +111,8 @@ registerComponent('s1-kpis', {
           card.append(el('div', { class: `kpi-delta kpi-delta--${tone}` }, el('strong', {}, signed(ctx, m, d)), el('span', {}, `vs ${cmp.label}`)));
         }
       }
-      // small bars per line, from the chance level (else 0) to the largest value
-      const base = isNum(m.chance) ? m.chance : 0;
-      const lo = Math.min(base, ...per);
-      const hi = Math.max(base, ...per);
+      // small bars per line, on the block's common scale
+      const { lo, hi } = scales.get(m.id);
       const span = hi - lo || 1;
       const mini = el('div', { class: 'kpi-mini', 'aria-label': 'Per held-out line' });
       for (const p of mv.per) {
