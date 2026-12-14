@@ -1,0 +1,107 @@
+# S1 (seen knockdown, unseen cell line): leave one line out. Format: DEVELOPER.md "diagrams".
+# Row 0: the training side (settings chosen inside the training lines); row 2: the held-out line.
+
+title: Leave one line out
+columns: 6
+nodes:
+  - id: lines
+    label: 4 cell lines
+    sub: K562, RPE1, HepG2, Jurkat
+    col: 0
+    row: 1
+    kind: input
+    info: |
+      The four CRISPRi screens. Many genes were knocked down in several of them, so a knockdown measured in
+      one line can be carried over to another.
+
+  - id: hold
+    label: Hold out one line
+    sub: each line once
+    col: 1
+    row: 1
+    kind: process
+    info: |
+      Each line is held out once: four splits. The split is fixed, so no random seed is needed for it.
+
+  - id: train
+    label: 3 training lines
+    sub: their knockdowns and cells
+    col: 2
+    row: 0
+    kind: input
+    info: |
+      Everything a model may learn from: the measured changes of the training lines' knockdowns, their
+      control expression and the embeddings of the knocked-down genes. The cross-line mean copies the
+      same knockdown's measured change from these lines.
+
+  - id: inner
+    label: Inner folds
+    sub: leave one training line out
+    col: 3
+    row: 0
+    kind: process
+    info: |
+      Inside the three training lines, each line is left out once: every candidate setting is fitted on the
+      other two lines and predicts the cells of the left-out training line.
+
+  - id: choose
+    label: Choose settings
+    sub: lowest energy distance
+    col: 4
+    row: 0
+    kind: process
+    info: |
+      The setting whose predicted cells are closest to the real cells of the left-out training lines - the
+      lowest energy distance - wins: λ for ridge, k and the post-processing of the embedding for kNN. The
+      held-out line plays no part in the choice.
+
+  - id: fit
+    label: Final model
+    sub: chosen setting, 3 training lines
+    col: 4
+    row: 1
+    kind: model
+    info: |
+      The chosen setting is fitted on all knockdowns of the three training lines.
+
+  - id: test
+    label: Held-out line
+    sub: never seen before scoring
+    col: 2
+    row: 2
+    kind: input
+    info: |
+      The knockdowns of the held-out line that a training line also measured: "any" (at least one training
+      line) or "all 4" (measured in all four lines). Its control cells carry the predicted change; the real
+      cells of the knockdowns are used only for scoring.
+
+  - id: predict
+    label: Predict and score
+    sub: Cell Eval 2 per knockdown
+    col: 4
+    row: 2
+    kind: output
+    info: |
+      The predicted change of every test knockdown is applied to the held-out line's control cells, and these
+      cells are scored against the real cells of the same knockdown with Cell Eval 2.
+
+  - id: average
+    label: Average
+    sub: per line, ± SD over 3 seeds
+    col: 5
+    row: 2
+    kind: output
+    info: |
+      The metric is averaged over the test knockdowns of the line. The three seeds only change which control
+      cells carry the prediction; the site shows the mean ± SD over them.
+
+edges:
+  - {from: lines, to: hold}
+  - {from: hold, to: train, label: 3 lines}
+  - {from: hold, to: test, label: 1 line}
+  - {from: train, to: inner}
+  - {from: inner, to: choose}
+  - {from: choose, to: fit}
+  - {from: fit, to: predict}
+  - {from: test, to: predict}
+  - {from: predict, to: average}

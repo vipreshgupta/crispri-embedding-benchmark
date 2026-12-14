@@ -323,6 +323,149 @@ sections:
             sets: {kinds: [fusion, control]}
             line_picker: true
 
+  - id: s1
+    label: S1 · unseen line
+    pages:
+      - id: summary
+        label: Summary
+        summary: "S1 - a knockdown measured in other cell lines, predicted in an unseen cell line (leave one line out): the answer, the headline numbers, every metric at a glance and the cross-line mean to beat."
+        blocks:
+          - {type: s1-markdown, src: s1/summary.md}
+          - type: s1-kpis
+            title: Headline numbers
+            intro: PDS (cosine), mean of the four held-out lines on the "any" test set; the small bars are the four lines. 0.5 = a guess.
+            items:
+              - {label: Cross-line mean, unit: copy, metric: pds_cosine, compare: train_mean}
+              - {label: Ridge · DepMap, model: emb, metric: pds_cosine, compare: train_mean}
+              - {label: kNN · STRING, model: knn, metric: pds_cosine, compare: train_mean}
+              - {label: Ridge + control × embedding · DepMap, model: emb_ctx_int, metric: pds_cosine, compare: emb__depmap_1178}
+              - {label: Random embedding (control) · ridge, unit: emb__random_view, metric: pds_cosine, compare: train_mean}
+              - {label: Training average, unit: train_mean, metric: pds_cosine}
+          - type: s1-heatmap
+            id: s1-glance
+            mode: overview
+            title: Every metric at a glance
+            intro: The six metrics - three of Cell Eval 2 and three of the Virtual Cell Challenge - for each method, with its best embedding, in each held-out line.
+            howto: One block per metric; its header says which direction is better and where the metric comes from. Rows are the methods, the cross-line mean under the line; columns are the four held-out lines. The colour compares the rows within each line column (strongest = best of the rows; for the errors, lower is better). The bar on the right is the mean of the four lines, with dashed marks for the training average (grey) and the cross-line mean (gold). Switch the test set above the table. Hover a cell for mean ± SD, seeds and knockdowns; click it for every detail.
+            source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table; Cell Eval 2 per-knockdown metrics.
+            metrics: [pds_cosine, delta_pearson, delta_mse, pds_l1, delta_mae, de_wilcoxon_overlap]
+            set: any
+            set_toggle: true
+          - {type: s1-findings, title: Key messages, src: s1_findings.yaml, ids: [cross-line-mean, real-signal, control-expression, no-leak, errors, donors]}
+          - {type: s1-markdown, src: s1/summary_more.md}
+      - id: setup
+        label: Setup
+        summary: "How S1 is run: the held-out line, the two test sets, the methods, the 12 embeddings (PCA-50), the settings chosen by an inner cross-validation on the energy distance, and the six metrics."
+        blocks:
+          - {type: s1-markdown, src: s1/setup.md}
+          - {type: flow-diagram, title: Leave one line out, src: diagrams/s1_split.yaml}
+          - type: s1-table
+            kind: splits
+            title: The four splits
+            howto: One row per held-out line. "any" = test knockdowns measured in at least one training line, "all 4" = measured in all four lines. Hover a line for its numbers; click it for the inner folds that choose the settings.
+            source: docs/data/s1/scores.json (splits) from the S1 split table.
+          - type: s1-table
+            kind: models
+            title: The methods
+            howto: Each method in plain words. Hover a row for its description; click it for the settings it chose and every metric.
+          - type: s1-table
+            kind: embeddings
+            title: The 12 embeddings
+            howto: Nine real embeddings and three controls. Hover a row for its description.
+          - type: s1-table
+            kind: grids
+            title: The settings searched
+            howto: The values the inner cross-validation could choose from. The choice is made by the energy distance only.
+          - {type: s1-markdown, src: s1/setup_more.md}
+      - id: embeddings
+        label: Every embedding
+        summary: "All 12 embeddings (DepMap, STRING, HyenaDNA, the random and shuffled controls ...) × ridge, ridge + control, ridge + control × embedding and kNN × the four held-out lines, on any of the six metrics."
+        blocks:
+          - {type: s1-markdown, src: s1/embeddings.md}
+          - type: s1-heatmap
+            id: s1-embeddings
+            mode: embeddings
+            title: Every embedding with every model
+            howto: Rows are the embeddings (sorted by the 4-line mean of ridge), the three controls at the bottom; column groups are the four models, each with the four held-out lines and their mean. Values view - one blue from chance (0.5 for the PDS metrics, the background colour) to the best value; the error metrics are coloured from the training average to the best. The difference views compare with the training average or with ridge on the same embedding - blue = better, orange = worse, grey = no change. Hover a cell for its numbers; click for every detail.
+            source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table.
+            models: [emb, emb_ctx, emb_ctx_int, knn]
+            metric: pds_cosine
+            metric_picker: true
+            set: any
+            set_toggle: true
+            view: values
+            references: true
+          - {type: s1-markdown, src: s1/embeddings_more.md}
+      - id: context
+        label: Control expression
+        summary: "What the held-out line's own control expression adds to ridge - as a shift (+) or with products (×) - and why the random controls gain too (memorisation)."
+        blocks:
+          - {type: s1-markdown, src: s1/context.md}
+          - type: s1-heatmap
+            id: s1-context
+            mode: embeddings
+            title: With and without the control expression
+            howto: Starts with the difference to plain ridge on the same embedding (blue = the control expression helps, orange = it hurts, grey = no change). Switch to the values or to the difference to the training average above the table. Hover a cell for its numbers; click for every detail.
+            source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table.
+            models: [emb, emb_ctx, emb_ctx_int]
+            metric: pds_cosine
+            metric_picker: true
+            set: any
+            set_toggle: true
+            view: ridge
+            references: false
+          - {type: s1-findings, title: What the table shows, src: s1_findings.yaml, ids: [ctx-plus, ctx-times, ctx-memorisation]}
+          - {type: s1-markdown, src: s1/context_more.md}
+      - id: umap
+        label: UMAPs
+        summary: "UMAPs of the measured knockdown changes: the same knockdown in four lines, and where each method's predictions land in a held-out line. Search any gene."
+        blocks:
+          - {type: s1-markdown, src: s1/umap.md}
+          - type: s1-umap
+            id: s1-umap-lines
+            mode: lines
+            title: The same knockdown in four lines
+            howto: One point per knockdown and line, coloured by line. Search a gene (or click a point) to mark its four points; switch lines off with the chips. Hover a point for its numbers; click it for details.
+            source: docs/data/s1/umap_lines.json (build/sources/s1_umap.py) - PCA-50 and UMAP (umap-learn) of the measured changes.
+          - type: s1-umap
+            id: s1-umap-predicted
+            mode: predicted
+            title: Measured and predicted, one held-out line
+            howto: Pick the held-out line. Grey points are the measured changes of its test knockdowns; coloured points are each method's predictions placed on the same map (the diamonds are the methods that predict the same change for every knockdown). Switch methods with the chips. Search a gene (or click a point) to connect its measured point with its predictions. Hover for the numbers; click for details.
+            source: "`docs/data/s1/umap_{line}.json` (build/sources/s1_umap.py) - predictions placed with the UMAP transform of the measured map."
+            line: k562
+            methods: [copy, emb, knn, train_mean, ctx]
+          - type: s1-table
+            kind: validation
+            title: How the predictions on the maps were checked
+            howto: The predictions drawn on the maps are rebuilt from the run's own code; this table compares them with what the run saved.
+          - {type: s1-markdown, src: s1/umap_more.md}
+      - id: choices
+        label: Settings & checks
+        summary: "Every ridge λ (lambda) and kNN k chosen per held-out line by the energy distance, the grid edges, one donor line instead of the cross-line mean, and the checks of the run."
+        blocks:
+          - {type: s1-markdown, src: s1/choices.md}
+          - type: s1-table
+            kind: ridge
+            title: Ridge λ chosen per held-out line
+            howto: One row per embedding, one column per model and held-out line. Marked cells sit at the edge of the grid. Hover a cell for the choice; click it for the details.
+            source: docs/data/s1/scores.json (choices) from the selection tables of the S1 run (energy distance).
+          - type: s1-table
+            kind: knn
+            title: kNN k and post-processing chosen per held-out line
+            howto: As above, for the kNN - the number of neighbours k and how the embedding was prepared.
+            source: docs/data/s1/scores.json (choices) from the selection tables of the S1 run (energy distance).
+          - type: s1-table
+            kind: donors
+            title: One donor line instead of the cross-line mean
+            howto: Rows are the held-out lines; each column copies the knockdown's measured change from one training line only. The knockdowns measured in all four lines. The best donor of each row is in bold. Pick the metric above the table; hover a cell for its numbers.
+            source: docs/data/s1/scores.json from the S1 result table.
+          - type: s1-table
+            kind: checks
+            title: The checks of the run
+            source: docs/data/s1/scores.json (checks) from the check logs of the S1 run and the independent re-check of 12 Dec 2026.
+          - {type: s1-markdown, src: s1/choices_more.md}
+
   - id: alignment
     label: Why it works
     pages:

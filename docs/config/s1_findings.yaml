@@ -1,0 +1,96 @@
+# Key messages of the S1 pages (seen knockdown, unseen cell line), shown as cards by the block type
+# `s1-findings` (docs/assets/js/components/s1-text.js).
+#
+# Fields: id (unique), title, text (markdown, 1-3 sentences), value (optional big number:
+# {unit | model, metric, line, set}; without line the mean of the four held-out lines), link ("section/page"
+# of the page with the evidence), link_label (optional).
+#
+# Every number in a title or text is an S1 macro ({{s1v:...}}, {{s1d:...}}, see s1-text.js), filled in from
+# docs/data/s1/scores.json, so the cards stay correct after a rebuild.
+
+findings:
+  # ---- summary page ------------------------------------------------------------------------------------
+  - id: cross-line-mean
+    title: The cross-line mean beats every model
+    text: >-
+      The **cross-line mean** - the knockdown's measured change, averaged over the training lines - reaches a
+      [[metric:pds_cosine|PDS (cosine)]] of {{s1v:copy:pds_cosine:range}} in the four held-out lines. The best
+      model in each line reaches {{s1v:emb*__*,knn__*:pds_cosine:bestrange}}. The measured change in other
+      lines tells more about a knockdown than any embedding does.
+    value: {unit: copy, metric: pds_cosine}
+    link: s1/embeddings
+
+  - id: real-signal
+    title: Gene embeddings carry a real signal
+    text: >-
+      Ridge with DepMap reaches {{s1v:emb__depmap_1178:pds_cosine:range}} and kNN with STRING
+      {{s1v:knn__string_functional:pds_cosine:range}}. A guess - the training average - scores
+      {{s1v:train_mean:pds_cosine:range}}, random or shuffled embeddings
+      {{s1v:emb__random_view,emb__shuffled-string_functional,knn__random_view,knn__shuffled-string_functional:pds_cosine:range}}.
+      Embeddings of what a gene does lead; the DNA model HyenaDNA stays at the level of random vectors.
+    value: {model: emb, metric: pds_cosine}
+    link: s1/embeddings
+
+  - id: control-expression
+    title: The line's own control expression adds little
+    text: >-
+      Giving ridge with DepMap the held-out line's control expression changes PDS (cosine) by
+      {{s1d:emb_ctx__depmap_1178,emb_ctx_int__depmap_1178:emb__depmap_1178:pds_cosine:range}} per line. Only
+      Jurkat gains clearly ({{s1v:emb__depmap_1178:pds_cosine:jurkat:any:mean}} →
+      {{s1v:emb_ctx__depmap_1178:pds_cosine:jurkat:any:mean}}), and the random controls gain too.
+    link: s1/context
+
+  - id: no-leak
+    title: DepMap does not look up the held-out line
+    text: >-
+      DepMap is built from CRISPR screens of many cell lines. With the held-out line's own data removed from
+      DepMap, every result changes by
+      {{s1d:*__depmap_1178-without_line:*__depmap_1178:pds_cosine:maxabs}} in PDS (cosine), for every model and
+      line: DepMap's signal is about the gene, not about the held-out line.
+    link: s1/embeddings
+
+  - id: errors
+    title: On the error per gene, the cross-line mean loses
+    text: >-
+      The cross-line mean has a higher [[metric:delta_mse|Delta MSE]] than the training average in every line
+      ({{s1d:copy:train_mean:delta_mse:perline}}). PDS asks whether a change points in the right direction; the
+      error also counts its size. The lowest errors come from ridge + control × embedding: with DepMap
+      {{s1d:emb_ctx_int__depmap_1178:train_mean:delta_mse:range}} against the training average.
+    link: s1/embeddings
+
+  - id: donors
+    title: One donor line can beat the mean
+    text: >-
+      Taking the measured change from one training line instead of the mean of all three: in K562, Jurkat alone reaches
+      {{s1v:copy_jurkat:pds_cosine:k562:all4:mean}} against {{s1v:copy:pds_cosine:k562:all4:mean}} for the
+      cross-line mean; in Jurkat, K562 alone {{s1v:copy_k562:pds_cosine:jurkat:all4:mean}} against
+      {{s1v:copy:pds_cosine:jurkat:all4:mean}}. The two blood lines are each other's best donor (knockdowns
+      measured in all four lines).
+    value: {unit: copy_jurkat, metric: pds_cosine, line: k562, set: all4}
+    link: s1/choices
+
+  # ---- control-expression page ------------------------------------------------------------------------
+  - id: ctx-plus
+    title: Ridge + control - one shift per line
+    text: >-
+      The two control-expression numbers next to the embedding add the same shift to every knockdown of a line.
+      Averaged over the nine real embeddings, PDS (cosine) changes by
+      {{s1d:emb_ctx__*:emb__*:pds_cosine:perline}} against plain ridge - mixed, with the largest loss for DepMap in RPE1
+      ({{s1d:emb_ctx__*:emb__*:pds_cosine:worst}}).
+
+  - id: ctx-times
+    title: Ridge + control × embedding - effects that change with the line
+    text: >-
+      With the products of the embedding and the control numbers, the effect of each embedding feature can differ
+      between lines. Averaged over the nine real embeddings, PDS (cosine) changes by
+      {{s1d:emb_ctx_int__*:emb__*:pds_cosine:perline}} against plain ridge: gains in HepG2 and Jurkat, little
+      change in K562 and RPE1.
+
+  - id: ctx-memorisation
+    title: The controls gain too
+    text: >-
+      Random vectors and shuffled STRING carry nothing about the gene, yet they rise from
+      {{s1v:emb__random_view,emb__shuffled-string_functional:pds_cosine:range}} with plain ridge to
+      {{s1v:emb_ctx_int__random_view,emb_ctx_int__shuffled-string_functional:pds_cosine:range}} with
+      ridge + control × embedding. Part of the gain of the real embeddings may come from the same memorisation
+      (below), not from knowing the line.
