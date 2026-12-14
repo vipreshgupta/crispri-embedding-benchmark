@@ -25,11 +25,15 @@ Done so far for S2:
 | Training the attention network on pseudobulk log-ratios restores the pattern and gives the lowest error, but not identity. | A shift head trained on pseudobulk targets with a kNN-like read-out, to get the error of one and the identity of the other. |
 | Per-knockdown pds rises with response strength, for Train Mean and the embeddings alike ([[page:genes/groups\|Predictable knockdowns]]). | Report metrics within strength strata, so that a gain is not read as a change in which knockdowns are easy. |
 
+## Done since: S1
+
+- **S1 - seen knockdown, unseen cell line.** Each line is held out in turn; the models learn from the other
+  three lines and predict the knockdowns the held-out line shares with them. Gene embeddings carry a real
+  signal, but copying the knockdown's measured change from the other lines (the cross-line mean) is still
+  clearly better. See [[page:s1/summary|S1 · unseen line]].
+
 ## Planned
 
-- **S1 - seen knockdown, unseen cell line.** Predict a knockdown measured in other lines for a line where it
-  was not measured. The four screens measure the same 6,642 genes (1,537 of them are in all four gene
-  panels), and 638 knockdowns appear in all four.
 - **S3 - unseen knockdown and unseen cell line.** The hardest setting: transfer both the gene and the cell
   line.
 - **More fusion techniques**, including DeepSets and gated fusion set up as in the lab's LINCS benchmark,

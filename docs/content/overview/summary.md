@@ -23,6 +23,10 @@
 >   (kNN) keep identity; heads that shift control cells and are trained on single cells lose the pattern
 >   of the change (on [[metric:delta_pearson]] they reach at most about Train Mean's level).
 >
+> - **A new cell line (S1): copying still wins.** For a knockdown already measured in other lines, gene
+>   embeddings predict its effect in an unseen line above chance, but copying its measured change from the
+>   other lines - the cross-line mean - is clearly better. See [[page:s1/summary|S1 · unseen line]].
+>
 > → [[page:single/matrix|Results]] · [[page:overview/guide|How to read this site]] ·
 > [[page:overview/limitations|Limitations]]
 

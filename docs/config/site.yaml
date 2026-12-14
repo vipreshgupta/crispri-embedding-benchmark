@@ -75,7 +75,7 @@ sections:
           - {type: markdown, src: overview/guide.md}
       - id: roadmap
         label: Roadmap
-        summary: What is done (unseen knockdown, seen cell line) and what comes next.
+        summary: What is done (unseen knockdown, seen cell line; seen knockdown, unseen cell line) and what comes next.
         blocks:
           - {type: markdown, src: overview/roadmap.md}
           - {type: flow-diagram, title: Generalisation settings, src: diagrams/settings.yaml}
@@ -174,7 +174,6 @@ sections:
             group_by: true
             summary: [overall, gap]
             planned_columns:
-              - {label: "S1 · seen knockdown, unseen line", note: planned}
               - {label: "S3 · unseen knockdown, unseen line", note: planned}
           - {type: markdown, src: single/matrix_more.md}
       - id: ranking

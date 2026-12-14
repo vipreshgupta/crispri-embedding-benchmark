@@ -1,3 +1,14 @@
+## 15 Dec 2026 - new tab: S1, a seen knockdown in an unseen cell line
+
+- **S1 · unseen line.** Each of the four lines is held out in turn; ridge (with and without the line's
+  control expression) and kNN learn from the other three lines and predict the knockdowns the held-out
+  line shares with them. Every setting is chosen inside the training lines by the energy distance. The tab
+  has the headline numbers, every metric at a glance, all 12 embeddings, what the control expression adds,
+  UMAPs of the measured and predicted changes, and every setting chosen with the checks of the run
+  ([[page:s1/summary|S1 · Summary]]).
+- **Main result.** Gene embeddings carry a real signal in the held-out lines, but copying the knockdown's
+  measured change from the other lines (the cross-line mean) is clearly better.
+
 ## 11 Dec 2026 - corrections after a full check of code and results
 
 - **Ridge heads of the fusions: a wider grid.** The four ridge fusions now choose α from 10⁻⁴ to 10⁴

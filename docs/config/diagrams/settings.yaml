@@ -16,16 +16,16 @@ nodes:
       only test memory, so they are never used for scoring.
 
   - id: s1
-    label: S1 · planned
+    label: S1 · done
     sub: seen knockdown · unseen cell line
     col: 1
     row: 0
-    kind: planned
+    kind: done
     info: |
-      **Planned.** The knockdown has been measured in other cell lines; predict its effect in a cell line
-      where it was not measured. Needs knockdowns measured in several lines: 638 knockdowns appear in all
-      four lines. Every line measures the same 6,642 genes; 1,537 of them are in all four lines' gene
-      panels.
+      **Reported in the tab "S1 · unseen line".** The knockdown has been measured in other cell lines;
+      predict its effect in a cell line where it was not measured. Each line is held out in turn and the
+      models learn from the other three. 638 knockdowns appear in all four lines; every line measures the
+      same 6,642 genes. See [[page:s1/summary|S1 · Summary]].
 
   - id: s2
     label: S2 · done
@@ -36,7 +36,7 @@ nodes:
     info: |
       **What this site reports.** Predict the cells of a knockdown that no model saw in training, in a
       cell line whose other knockdowns were seen. The only information about the new gene is its
-      embedding. Every number on this site is for this setting.
+      embedding. Every number on this site is for this setting, except the tab "S1 · unseen line".
 
   - id: s3
     label: S3 · planned

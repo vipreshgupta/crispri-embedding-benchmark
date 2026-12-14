@@ -29,7 +29,8 @@ for every line - all cells of the screen, and the evaluation subsample described
 All four screens measure the same 6,642 genes. The panels of the four lines together contain 4,579 genes;
 1,537 are in all four panels. Of the knockdowns, 638 appear in all four lines, 710 in three, 402 in two and
 273 in one. On this site each line is benchmarked on its own (unseen knockdown, seen cell line). The
-overlap matters for the planned settings that transfer between lines ([[page:overview/roadmap|Roadmap]]).
+overlap is what the setting S1 uses, which transfers knockdowns between lines
+([[page:s1/summary|S1 · unseen line]]).
 
 ## Words used for the data
 

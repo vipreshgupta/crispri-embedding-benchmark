@@ -8,6 +8,9 @@ clickable for their full definitions.
 - **Change (response)** - a knockdown's pseudobulk minus the control pseudobulk, gene by gene. Most metrics
   compare the predicted change with the real one.
 - **Control cells** - cells that received a non-targeting guide construct: the unperturbed reference.
+- **Cross-line mean** - in S1, the measured change of the same knockdown averaged over the training lines
+  that measured it: no embedding, no training, the reference to beat ([[page:s1/summary|S1 · unseen line]]).
+- **Held-out line** - in S1, the cell line that is predicted; the models learn from the other three lines.
 - **CP10k, log1p** - counts per 10,000: each cell's counts scaled to a total of 10,000 over the 6,642
   measured genes; log1p is log(1 + x). The models work on log1p(CP10k) expression.
 - **CRISPRi** - CRISPR interference: a catalytically dead Cas9 fused to a repressor is guided to a gene's
@@ -65,8 +68,9 @@ clickable for their full definitions.
 - **Nested cross-validation** - outer folds for testing, inner folds for choosing settings.
 - **Ridge head** - a regularised linear regression from the embedding to the knockdown's shift in a
   PCA-50 expression space, applied to real control cells.
-- **S1, S2, S3** - generalisation settings: S1 seen knockdown in an unseen cell line, S2 unseen knockdown in
-  a seen cell line (this site), S3 both unseen.
+- **S1, S2, S3** - generalisation settings: S1 seen knockdown in an unseen cell line (the tab
+  [[page:s1/summary|S1 · unseen line]]), S2 unseen knockdown in a seen cell line (the rest of this site), S3
+  both unseen.
 - **Seed** - the random number that fixes one split of the knockdowns into folds; 3 seeds = 3 splits.
 - **Train Mean** - [[model:train_mean]]: each predicted cell is a real cell of a randomly chosen training
   knockdown. The baseline that knows nothing about the gene.
