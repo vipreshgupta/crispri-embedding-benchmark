@@ -2,7 +2,8 @@
 
 One row per embedding, grouped by type (network, text, fitness, other, sequence) and sorted by the 4-line
 mean within each metric block. Darker = better within a metric. The bars on the right give the 4-line
-mean (the dashed line is Train Mean) and the share of the gap between Train Mean (0) and the Upper Bound
+mean - the bar's length is the value itself, from the metric's chance level (else 0), so for the error
+metrics a shorter bar is better; the dashed line is Train Mean - and the share of the gap between Train Mean (0) and the Upper Bound
 (1) that the model closes. Hover a cell for its numbers; click it for every seed, the rank, the
 differences to Train Mean and Best single, and its knockdowns. Use the metric picker to swap in any other
 metric. The grey column on the right is the planned setting S3 ([[page:overview/roadmap|Roadmap]]); S1

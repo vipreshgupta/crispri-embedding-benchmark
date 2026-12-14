@@ -117,7 +117,7 @@ registerComponent('s1-kpis', {
       const mini = el('div', { class: 'kpi-mini', 'aria-label': 'Per held-out line' });
       for (const p of mv.per) {
         const col = el('div', { class: 'kpi-mini-col' });
-        const h = m.direction === 'lower' ? 100 * (1 - (p.v.mean - lo) / span) : 100 * ((p.v.mean - lo) / span);
+        const h = 100 * ((p.v.mean - lo) / span); // the value itself (for the errors a shorter bar is better)
         col.append(el('div', { class: 'kpi-mini-bar-wrap' }, el('div', { class: 'kpi-mini-bar', style: { height: `${Math.max(4, h)}%` } })),
           el('div', { class: 'kpi-mini-lab' }, ctx.registry.lineLabel(p.line)));
         ctx.ui.bind(col, cellEntity(ctx, s1, unit, p.line, set, m.id), {

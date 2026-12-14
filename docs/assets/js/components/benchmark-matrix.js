@@ -302,13 +302,13 @@ function blockData(ctx, scores, opt, metricId, models) {
     }
   }
 
-  // summary bar scale over every row (main + references), in goodness
-  const overallGoods = [...mainIds, ...refIds].map((id) => scores.overall(id, metricId)).filter(Boolean).map((v) => good(v.mean));
-  let barLo = overallGoods.length ? Math.min(...overallGoods) : 0;
-  const barHi = overallGoods.length ? Math.max(...overallGoods) : 1;
-  const span = barHi - barLo;
-  barLo -= span > 0 ? span * 0.18 : 1; // the worst bar keeps a visible length
-  const barT = (v) => (barHi === barLo ? 1 : clamp01((good(v) - barLo) / (barHi - barLo)));
+  // summary bar scale over every row (main + references): bar length = the value itself, from the metric's
+  // chance level (else 0) to the largest value, so for the errors a shorter bar is better
+  const overallVals = [...mainIds, ...refIds].map((id) => scores.overall(id, metricId)).filter(Boolean).map((v) => v.mean);
+  const barBase = isNum(metric.chance) ? metric.chance : 0;
+  const barMax = Math.max(barBase, ...overallVals);
+  const barTop = barMax + 0.05 * (barMax - barBase);
+  const barT = (v) => (barTop === barBase ? 1 : clamp01((v - barBase) / (barTop - barBase)));
 
   // sort the main rows
   const overallGood = (id) => {
