@@ -26,6 +26,7 @@
  * Numbers come only from ctx.data.scores() (core/data.js aggregates the seeds); nothing is hard-coded.
  * Hover any cell, label, header or legend entry for a tooltip; click (or Enter) opens the details panel.
  * Arrow keys move between the cells (one tab stop for the whole table); "p" pins the focused row.
+ * wireKeyboard() is exported for other tables that use the same keyboard grid (the S1 heatmaps).
  */
 import { registerComponent } from '../core/registry.js';
 
@@ -923,7 +924,7 @@ function csvName(block) {
 
 // ---- keyboard: roving focus over the grid of focusable cells ---------------------------------------
 
-function wireKeyboard(ctx, table, grid) {
+export function wireKeyboard(ctx, table, grid) {
   const first = grid.find((row) => row && row.some(Boolean))?.find(Boolean);
   if (first) first.tabIndex = 0;
   let active = first;

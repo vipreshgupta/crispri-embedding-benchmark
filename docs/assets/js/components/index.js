@@ -28,6 +28,11 @@ export const MODULES = [
   'contrast-table',
   'group-table',
   'xy-scatter',
+  // S1 (seen knockdown, unseen cell line): heatmaps, text with live numbers, tables, UMAPs (s1-common.js is shared)
+  's1-heatmap',
+  's1-text',
+  's1-tables',
+  's1-umap',
   // details renderers (registerDetails) for the drawer; without them the core's simple fallbacks are used
   'details-entities',
   'details-gene',
