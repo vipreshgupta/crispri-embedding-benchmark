@@ -48,6 +48,26 @@ METRIC_QUESTION = {
     "de_wilcoxon_overlap": "Does the prediction find the genes that really change significantly?",
 }
 
+#: plain definitions for the site; "change" = a knockdown's mean expression against the line's control cells
+METRIC_DEFINITION = {
+    "pds_cosine": "The predicted change of a knockdown is compared with the measured change of every knockdown "
+                  "in the same test set of the held-out line. 1 = its own measured change is the closest, 0.5 = it "
+                  "lands in the middle, which is what a guess scores. The cosine distance looks only at the "
+                  "direction of the change: which genes go up and which go down.",
+    "delta_pearson": "The Pearson correlation, over the genes, between the predicted and the measured change of the "
+                     "same knockdown. 1 = the same pattern, 0 = unrelated.",
+    "delta_mse": "The mean, over the genes, of the squared difference between the predicted and the measured change. "
+                 "0 = perfect; large misses on a few genes weigh heavily.",
+    "pds_l1": "As PDS (cosine), but with the L1 distance (the summed absolute differences over the genes), so the "
+              "size of the change counts too. This is the PDS of the Virtual Cell Challenge.",
+    "delta_mae": "The mean, over the genes, of the absolute difference between the predicted and the measured "
+                 "change. 0 = perfect. This is the MAE of the Virtual Cell Challenge.",
+    "de_wilcoxon_overlap": "The predicted and the measured cells of a knockdown are each tested against the line's "
+                           "control cells, gene by gene (Wilcoxon test). Of the genes that really change "
+                           "significantly, the share that the prediction also names. 0 = none, 1 = all. This is the "
+                           "DES of the Virtual Cell Challenge; computed for seed 0 only (the tests are slow).",
+}
+
 MODEL_LABEL = {"emb": "Ridge", "knn": "kNN", "emb_ctx": "Ridge + control",
                "emb_ctx_int": "Ridge + control × embedding", "ctx": "Control expression only",
                "train_mean": "Training average", "copy": "Cross-line mean"}
@@ -304,7 +324,8 @@ def build() -> Path:
         "lines": lines,
         "sets": sets,
         "metrics": [{"id": i, "label": lab, "source": src, "direction": d, "chance": ch, "digits": dg,
-                     "question": METRIC_QUESTION[i]} for i, lab, src, d, ch, dg in METRICS],
+                     "question": METRIC_QUESTION[i], "definition": METRIC_DEFINITION[i]}
+                    for i, lab, src, d, ch, dg in METRICS],
         "models": [{"id": m, "label": (MODEL_LABEL.get(m) or "One donor line"), "kind": MODEL_INFO[m][0],
                     "description": MODEL_INFO[m][1]} for m in MODEL_ORDER],
         "embeddings": [{"id": e, "label": lab, "group": EMB_INFO[e][0], "site_model": EMB_INFO[e][1],
@@ -318,7 +339,7 @@ def build() -> Path:
         "splits": splits,
         "checks": _checks(s1_dir, choices),
         "method": {
-            "values": "Mean over the held-out line's test knockdowns, then mean over the split-free seeds 0, 1 and 2 "
+            "values": "Mean over the held-out line's test knockdowns, then mean over the seeds 0, 1 and 2 "
                       "(the seeds only change which control cells the predicted change is applied to); SD over the "
                       "seeds. DE overlap: seed 0 only (the significance tests are slow).",
             "selection": "Every setting (ridge lambda, kNN k and post-processing) is chosen by an inner "
