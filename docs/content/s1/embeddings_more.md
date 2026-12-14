@@ -5,10 +5,10 @@
   ({{s1v:knn__string_functional:pds_cosine:range}}).
 - **Text- and network-based embeddings follow.** WikiCrow, GenePT and PoPS reach
   {{s1v:emb__wikicrow,emb__genept_scaled,emb__pops:pds_cosine:range}} with ridge.
-- **Sequence embeddings carry the least.** ESM2 (protein sequence) reaches
-  {{s1v:emb__esm2_650M:pds_cosine:range}} with ridge; HyenaDNA (DNA sequence)
-  {{s1v:emb__hyenadna:pds_cosine:range}}, the level of the random control
-  ({{s1v:emb__random_view:pds_cosine:range}}).
+- **ESM2, gene2vec and HyenaDNA carry the least.** ESM2 (protein sequence) reaches
+  {{s1v:emb__esm2_650M:pds_cosine:range}} with ridge and gene2vec (co-expression)
+  {{s1v:emb__gene2vec:pds_cosine:range}}; HyenaDNA (DNA sequence) {{s1v:emb__hyenadna:pds_cosine:range}},
+  the level of the random control ({{s1v:emb__random_view:pds_cosine:range}}).
 - **kNN or ridge depends on the embedding.** With STRING the kNN is ahead of ridge
   ({{s1d:knn__string_functional:emb__string_functional:pds_cosine:range}} per line), with DepMap behind
   ({{s1d:knn__depmap_1178:emb__depmap_1178:pds_cosine:range}}).

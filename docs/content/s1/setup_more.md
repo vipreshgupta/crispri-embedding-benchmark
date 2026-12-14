@@ -22,8 +22,9 @@ PDS ranks a prediction among the knockdowns of the same test set: the *all 4* va
 Before the ridge regression each embedding is z-scored and reduced to 50 principal components, both fitted
 on the training knockdowns only. The kNN chooses its own post-processing together with k (see
 [[page:s1/choices|Settings & checks]]). A knockdown whose gene has no vector in an embedding is predicted
-by the training average. The three controls show what an embedding without useful information scores:
-random vectors, STRING with the genes shuffled, and DepMap without the held-out line's own columns.
+by the training average. Three controls: random vectors and STRING with the genes shuffled show what an
+embedding without useful information scores; DepMap without the held-out line's own columns checks that
+DepMap's signal does not come from the held-out line itself.
 
 ## Seeds
 
