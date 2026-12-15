@@ -466,32 +466,33 @@ def test_s1(page, base: str) -> PageResult:
     try:
         page.goto(f"{base}?n=s1#/s1/summary", wait_until="domcontentloaded")
         wait_ready(page)
-        glance = page.wait_for_selector(".bm.s1")
+        page.wait_for_selector(".bm.s1")
         count = "(sel) => document.querySelectorAll(sel).length"
-        cells = page.evaluate(count, ".bm.s1 td.bm-v[data-kind='line']")
-        sums = page.evaluate(count, ".bm.s1 td.bm-sum")
-        res.check(cells == n_overview * n_lines * n_metrics, f"at a glance: {cells} line cells, expected {n_overview * n_lines * n_metrics}")
-        res.check(sums == n_overview * n_metrics, f"at a glance: {sums} mean bars, expected {n_overview * n_metrics}")
-        # one number against the data file: the cross-line mean, K562, PDS (cosine), both test sets
         li, mi = raw["lines"].index("k562"), [m["id"] for m in raw["metrics"]].index("pds_cosine")
         ui = [u["id"] for u in raw["units"]].index("copy")
-        for set_id, label in (("any", "any"), ("all4", "all 4")):
-            if set_id == "all4":
-                btn = page.locator(".block", has=page.locator(".bm.s1")).get_by_role("radio", name=label, exact=True).first
-                btn.click()
-                page.wait_for_timeout(300)
-                res.check(page.evaluate(count, ".bm.s1 td.bm-v[data-kind='line']") == cells, "at a glance: the cell count changes with the test set")
+        # two fixed blocks: test set "any", then "all 4"; one number of each against the data file
+        n_blocks = page.evaluate(count, ".bm.s1")
+        res.check(n_blocks == 2, f"at a glance: {n_blocks} heatmaps, expected 2 (any, all 4)")
+        for k, set_id in enumerate(("any", "all4")):
+            if k >= n_blocks:
+                break
+            cells = page.evaluate("([k, sel]) => document.querySelectorAll('.bm.s1')[k].querySelectorAll(sel).length", [k, "td.bm-v[data-kind='line']"])
+            sums = page.evaluate("([k, sel]) => document.querySelectorAll('.bm.s1')[k].querySelectorAll(sel).length", [k, "td.bm-sum"])
+            res.check(cells == n_overview * n_lines * n_metrics, f"at a glance ({set_id}): {cells} line cells, expected {n_overview * n_lines * n_metrics}")
+            res.check(sums == n_overview * n_metrics, f"at a glance ({set_id}): {sums} mean bars, expected {n_overview * n_metrics}")
             si = [x["id"] for x in raw["sets"]].index(set_id)
             want = next(r[4] for r in raw["rows"] if r[0] == ui and r[1] == li and r[2] == si and r[3] == mi)
-            got = page.evaluate("() => document.querySelector(\".bm.s1 tbody.bm-block tr[data-unit='copy'] td.bm-v[data-zc='k562']\")?.innerText.trim()")
+            got = page.evaluate("(k) => document.querySelectorAll('.bm.s1')[k].querySelector(\"tbody.bm-block tr[data-unit='copy'] td.bm-v[data-zc='k562']\")?.innerText.trim()", k)
             res.check(got == f"{want:.3f}", f"at a glance ({set_id}): cross-line mean K562 PDS shows {got!r}, scores.json has {want:.3f}")
 
         page.goto(f"{base}?n=s1#/s1/embeddings", wait_until="domcontentloaded")
         wait_ready(page)
         page.wait_for_selector(".bm.s1-emb")
         n_emb = len(raw["embeddings"])
+        n_emb_blocks = page.evaluate(count, ".bm.s1-emb")
+        res.check(n_emb_blocks == 2, f"every embedding: {n_emb_blocks} heatmaps, expected 2 (any, all 4)")
         emb_cells = page.evaluate(count, ".bm.s1-emb tr[data-emb] td.bm-v:not(.s1-mean)")
-        res.check(emb_cells == n_emb * 4 * n_lines, f"every embedding: {emb_cells} line cells, expected {n_emb * 4 * n_lines}")
+        res.check(emb_cells == n_emb_blocks * n_emb * 4 * n_lines, f"every embedding: {emb_cells} line cells, expected {n_emb_blocks * n_emb * 4 * n_lines}")
 
         page.goto(f"{base}?n=s1#/s1/umap", wait_until="domcontentloaded")
         wait_ready(page)
