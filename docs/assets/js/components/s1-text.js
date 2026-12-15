@@ -1,17 +1,20 @@
 /**
- * Text blocks of the S1 section (seen knockdown, unseen cell line). Their numbers are filled in from
- * docs/data/s1/scores.json with the S1 macros of s1-common.js (fillMacros):
+ * Text blocks of the S1 section (seen knockdown, unseen cell line) and of S2 (unseen knockdown, seen line):
+ * every block takes `data` (a file under docs/data/, default s1/scores.json) and fills the numbers of its
+ * text from it with the S1 macros of s1-common.js (fillMacros):
  *
  *   {{s1v:UNITS:METRIC:WHAT:SET:FORM}}  value: WHAT = a line id (mean ± SD; FORM "mean" drops the SD) | mean (of the
- *                                       4 lines) | range (over the lines and units, "0.58–0.63") | bestrange (best
+ *                                       4 lines) | range (over the lines and units, "0.58–0.63") | meanrange (the
+ *                                       4-line mean of each unit, then the range over the units) | bestrange (best
  *                                       unit per line, then the range) | perline (mean over the units, per line) |
- *                                       min | max.  SET = any (default) | all4
+ *                                       min | max.  SET = any (default) | all4 (S1) | all (S2)
  *   {{s1d:UNITS:REF:METRIC:WHAT:SET}}  difference UNITS − REF: a line id | mean | range ("−0.02 to +0.01") | min |
  *                                       max | worst | maxabs ("at most 0.012" / "less than 0.001") | perline.
  *                                       REF "MODEL__*" pairs each unit with the same embedding, "*__EMB" with
  *                                       the same model.
- *   {{s1n:train|any|all4|excluded:LINE|range}}   knockdown counts of the leave-one-line-out splits
- *   {{s1c:passed|failed}}  {{s1c:edge:ridge|ctx|knn}}   the checks of the run
+ *   {{s1n:train|any|all4|excluded:LINE|range}}   knockdown counts of the leave-one-line-out splits (S1)
+ *   {{s1n:knockdowns|folds|seeds|fold_fits|cells|eval_cells|genes:LINE|range}}   the same, per line, for S2
+ *   {{s1c:passed|failed}}  {{s1c:edge:ridge|ctx|knn}}   the checks of the run (S1 only)
  *   {{s1k:ridge|ctx|knn}}  how often each λ (or k) was chosen
  *   UNITS: unit ids (comma-separated), "@MODEL" for the unit the overview shows, "*" as a wildcard
  *   (MODEL__* = every real embedding of the model; the controls only when named).
@@ -47,7 +50,7 @@ registerComponent('s1-markdown', {
       if (text === null) throw new Error(`s1-markdown: docs/content/${block.src} does not exist.`);
     }
     if (text === undefined || text === null) throw new Error('s1-markdown needs `src` (a file under docs/content/) or `text`.');
-    const s1 = await loadS1(ctx);
+    const s1 = await loadS1(ctx, block.data);
     const prose = ctx.ui.el('div', { class: 'prose' });
     el.append(prose);
     ctx.md.render(prose, fillMacros(ctx, s1, text));
@@ -62,7 +65,7 @@ registerComponent('s1-kpis', {
   rerenderOn: ['theme'],
 
   async render(root, block, ctx) {
-    const [s1] = await Promise.all([loadS1(ctx), loadCss({ charts: true })]);
+    const [s1] = await Promise.all([loadS1(ctx, block.data), loadCss({ charts: true })]);
     const { el } = ctx.ui;
     const items = asArray(block.items);
     if (!items.length) throw new Error('s1-kpis: the block needs `items` ([{label, unit | model, metric, set}]).');
@@ -155,7 +158,7 @@ registerComponent('s1-findings', {
   async render(el, block, ctx) {
     const { ui } = ctx;
     const src = String(block.src || 's1_findings.yaml').replace(/^\/+/, '').replace(/^config\//, '');
-    const [s1, doc] = await Promise.all([loadS1(ctx), ctx.data.yaml(`config/${src}`), loadCss({ blocks: true })]);
+    const [s1, doc] = await Promise.all([loadS1(ctx, block.data), ctx.data.yaml(`config/${src}`), loadCss({ blocks: true })]);
     let list = Array.isArray(doc?.findings) ? doc.findings : [];
     if (block.ids) list = asArray(block.ids).map((id) => list.find((f) => f.id === id)).filter(Boolean);
     if (!list.length) throw new Error(`s1-findings: no findings in config/${src}${block.ids ? ' with these ids' : ''}.`);

@@ -2,7 +2,9 @@
  * Shared helpers of the S1 blocks (seen knockdown, unseen cell line): s1-heatmap.js, s1-tables.js,
  * s1-text.js and s1-umap.js import this file. It is not a block type itself (not in MODULES).
  *
- *   loadS1(ctx)                  docs/data/s1/scores.json as an index (below), read once
+ *   loadS1(ctx, src)             docs/data/<src> as an index (below), read once; src defaults to
+ *                                s1/scores.json. The S2 pages pass s2/scores.json: the file has the same
+ *                                shape, so every block below works on either scenario.
  *   loadCss({matrix, blocks, charts})   s1.css plus the shared stylesheets the S1 blocks reuse
  *   methodColour(ctx, model)     colour of a method (light-theme value, mixed with white 0.14 in the dark theme)
  *   cellEntity / unitEntity / lineEntity / metricEntity   details-drawer entities (type html, built on open)
@@ -11,6 +13,7 @@
  *
  * Index: s1.lines, s1.metrics, s1.models, s1.embeddings, s1.sets, s1.units (as in the file);
  *   s1.unit(id), s1.metric(id), s1.model(id), s1.emb(id), s1.set(id), s1.split(line), s1.n(set, line);
+ *   s1.references               the units a heatmap shows as reference rows (not coloured)
  *   s1.value(unit, line, set, metric) -> {mean, sd, n} | null   (mean and SD over the seeds of one line)
  *   s1.mean4(unit, set, metric) -> {mean, per: [{line, v}]} | null   (mean of the four line means)
  *   s1.choice(unit, line) -> the setting the unit chose for that held-out line, or null
@@ -53,8 +56,8 @@ export function loadCss({ matrix = false, blocks = false, charts = false } = {})
 
 const INDEX = new WeakMap();
 
-export async function loadS1(ctx) {
-  const raw = await ctx.data.json('s1/scores.json');
+export async function loadS1(ctx, src = 's1/scores.json') {
+  const raw = await ctx.data.json(src);
   let s1 = INDEX.get(raw);
   if (!s1) {
     s1 = buildIndex(raw);
@@ -85,6 +88,10 @@ function buildIndex(raw) {
 
   const s1 = {
     raw,
+    // which scenario the file holds: 's1' (unseen cell line) or 's2' (unseen knockdown)
+    scenario: raw.scenario || 's1',
+    // the reference rows a heatmap shows under the models (file: `references`; S1 defaults)
+    references: (raw.references || ['train_mean', 'copy']).filter((id) => units.has(id)),
     lines: raw.lines,
     metrics: raw.metrics,
     models: raw.models,
@@ -114,6 +121,9 @@ function buildIndex(raw) {
 }
 
 // ---- small helpers -------------------------------------------------------------------------------------
+
+/** 'S1' or 'S2', for the kicker of a details entity. */
+export const sc = (s1) => (s1.scenario || 's1').toUpperCase();
 
 export const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 export const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -175,6 +185,17 @@ const METHOD_HEX = {
   knn: '#16A27A',
   copy: '#E0A100',
   copy_line: '#E0A100',
+  // S2: one embedding is blue as in S1; the fusions take the colour of their head (kNN green, learned
+  // head violet), the mean-trained variants a lighter step of the same hue; the ceiling is the gold of S1.
+  single: '#2A78D6',
+  fusion_knn: '#16A27A',
+  fusion_mean_knn: '#5FBFA3',
+  fusion_head: '#8E7CF0',
+  fusion_mean_head: '#B5A8F5',
+  ctrl_concat_knn: '#16A27A',
+  ctrl_attention_linear: '#8E7CF0',
+  best_single: '#B08D57',
+  upper_bound: '#E0A100',
 };
 
 export function methodColour(ctx, model) {
@@ -331,20 +352,20 @@ export function cellEntity(ctx, s1, unit, line, set, metric) {
   const u = s1.unit(unit);
   const m = s1.metric(metric);
   return lazyEntity({
-    kicker: 'S1 result',
+    kicker: `${sc(s1)} result`,
     title: u?.label ?? unit,
     subtitle: `${m?.label ?? metric} · ${lineLabel(ctx, line)} · ${s1.set(set)?.short ?? set} test set`,
-    key: `s1|cell|${unit}|${line}|${set}|${metric}`,
+    key: `${s1.scenario}|cell|${unit}|${line}|${set}|${metric}`,
   }, () => cellDetails(ctx, s1, unit, line, set, metric));
 }
 
 export function unitEntity(ctx, s1, unit) {
   const u = s1.unit(unit);
   return lazyEntity({
-    kicker: 'S1 model',
+    kicker: `${sc(s1)} method`,
     title: u?.label ?? unit,
     subtitle: s1.model(u?.model)?.label ?? '',
-    key: `s1|unit|${unit}`,
+    key: `${s1.scenario}|unit|${unit}`,
   }, () => {
     const { el } = ctx.ui;
     const box = el('div', { class: 's1-details' }, ...aboutUnit(ctx, s1, unit));
@@ -361,17 +382,47 @@ export function unitEntity(ctx, s1, unit) {
   });
 }
 
+/** How a cell line is held out, in words: S1 leaves the whole line out, S2 leaves knockdowns of it out. */
+export const lineKicker = (s1) => (s1.scenario === 's2' ? 'Cell line' : 'Held-out cell line');
+const lineSubtitle = (s1, line) => (s1.scenario === 's2'
+  ? `${s1.split(line)?.folds ?? ''} folds over its knockdowns`.trim()
+  : 'Leave one line out');
+
+/** The two numbers a line's tooltip shows beside the values (per scenario; "—" when the file has none). */
+export function lineRows(ctx, s1, line) {
+  const sp = s1.split(line);
+  if (!sp) return [];
+  if (s1.scenario === 's2') {
+    return [['Knockdowns', ctx.format.int(sp.n_knockdowns)], ['Outer folds', ctx.format.int(sp.folds)]];
+  }
+  return [[`Test knockdowns (${s1.set('any')?.short ?? 'any'})`, ctx.format.int(sp.n_test_any)],
+    [`Test knockdowns (${s1.set('all4')?.short ?? 'all 4'})`, ctx.format.int(sp.n_test_all4)]];
+}
+
 export function lineEntity(ctx, s1, line) {
   return lazyEntity({
-    kicker: 'Held-out cell line',
+    kicker: lineKicker(s1),
     title: ctx.registry.lineLabel(line),
-    subtitle: 'Leave one line out',
-    key: `s1|line|${line}`,
+    subtitle: lineSubtitle(s1, line),
+    key: `${s1.scenario}|line|${line}`,
   }, () => {
     const { el } = ctx.ui;
     const sp = s1.split(line);
     const box = el('div', { class: 's1-details' });
     if (!sp) return box;
+    if (s1.scenario === 's2') {
+      box.append(prose(ctx, `The ${ctx.format.int(sp.n_knockdowns)} knockdowns of ${ctx.registry.lineLabel(line)} are split into ${ctx.format.int(sp.folds)} folds. Each fold is predicted by a model trained on the knockdowns of the other folds — of this same line, which the model therefore knows.`));
+      box.append(kv([
+        ['Knockdowns', `${ctx.format.int(sp.n_knockdowns)} (each predicted in the fold that holds it out)`],
+        ['Outer folds', ctx.format.int(sp.folds)],
+        ['Cells', ctx.format.int(sp.n_cells)],
+        ['Control cells', `${ctx.format.int(sp.n_control_cells)} (the cells the predictions are drawn from)`],
+        ['Cells scored against', ctx.format.int(sp.n_eval_cells)],
+        ['Genes measured', ctx.format.int(sp.n_panel_genes)],
+      ]));
+      box.append(section('Choice of the settings', el('p', { class: 's1t-note' }, s1.raw.method.selection)));
+      return box;
+    }
     const train = s1.lines.filter((l) => l !== line).map((l) => ctx.registry.lineLabel(l)).join(', ');
     box.append(prose(ctx, `Every model is trained on the knockdowns of ${train} and predicts the knockdowns of ${ctx.registry.lineLabel(line)}, a line it has never seen.`));
     box.append(kv([
@@ -397,7 +448,7 @@ export function metricEntity(ctx, s1, metric) {
     kicker: 'Metric',
     title: m?.label ?? metric,
     subtitle: `${m?.source ?? ''} · ${m ? betterText(m) : ''}`,
-    key: `s1|metric|${metric}`,
+    key: `${s1.scenario}|metric|${metric}`,
   }, () => {
     const { el } = ctx.ui;
     const box = el('div', { class: 's1-details' });
@@ -488,6 +539,15 @@ function macroValue(ctx, s1, [units, metric, what = 'range', set = 'any', form =
     return num(ctx, m, v.mean);
   }
   if (what === 'range') return range(ctx, m, macroValues(s1, us, metric, set, s1.lines).map((x) => x.v));
+  if (what === 'meanrange') {
+    // the 4-line mean of each unit, then the range over the units (not over the single lines)
+    const xs = us.map((u) => {
+      const v = s1.mean4(u, set, metric);
+      if (!v) throw new Error(`S1 text: no 4-line mean for ${u} · ${set} · ${metric}`);
+      return v.mean;
+    });
+    return range(ctx, m, xs);
+  }
   if (what === 'bestrange') {
     // the best of the units in each line, then the range over the lines
     const best = s1.lines.map((l) => {
@@ -557,10 +617,17 @@ function macroDiff(ctx, s1, [units, ref, metric, what = 'range', set = 'any']) {
 
 function macroCount(ctx, s1, [what, line = 'range']) {
   const pick = {
-    train: (sp) => sp.n_train,
+    train: (sp) => sp.n_train,            // S1 splits
     any: (sp) => sp.n_test_any,
     all4: (sp) => sp.n_test_all4,
     excluded: (sp) => sp.n_excluded,
+    knockdowns: (sp) => sp.n_knockdowns,  // S2 splits
+    folds: (sp) => sp.folds,
+    seeds: (sp) => sp.seeds,
+    fold_fits: (sp) => sp.fold_fits,
+    cells: (sp) => sp.n_cells,
+    eval_cells: (sp) => sp.n_eval_cells,
+    genes: (sp) => sp.n_panel_genes,
   }[what];
   if (!pick) throw new Error(`S1 text: unknown count "${what}"`);
   const xs = (line === 'range' ? s1.lines : [line]).map((l) => {
@@ -618,11 +685,10 @@ export function s1Terms(ctx, s1, root) {
         note: m.question,
       });
     } else {
-      const sp = s1.split(ref);
       ctx.ui.bind(fresh, lineEntity(ctx, s1, ref), {
         title: ctx.registry.lineLabel(ref),
-        subtitle: 'Held-out cell line',
-        rows: sp ? [['Test knockdowns (any)', ctx.format.int(sp.n_test_any)], ['Test knockdowns (all 4)', ctx.format.int(sp.n_test_all4)]] : [],
+        subtitle: lineKicker(s1),
+        rows: lineRows(ctx, s1, ref),
       });
     }
   }

@@ -8,6 +8,9 @@
  *     kind: donors       copying one donor line instead of the cross-line mean (the 638 knockdowns measured in
  *                        all four lines); metric picker
  *     kind: splits       the leave-one-line-out splits: training knockdowns, test sets, inner folds
+ *     kind: lines        (S2) one row per cell line: its knockdowns, folds, cells and genes
+ *     kind: folds        (S2) what the outer folds chose: head, its parameter and the preprocessing
+ *     kind: verify       (S2) the automatic checks of the run, per cell line
  *     kind: checks       the automatic checks, the settings at the grid edge and the independent re-check
  *     kind: validation   how the predictions drawn on the UMAP page were checked (docs/data/s1/umap_<line>.json)
  *     kind: models       the methods, kind: embeddings   the embeddings, kind: grids   the settings searched
@@ -19,10 +22,11 @@ import { registerComponent } from '../core/registry.js';
 import { kv, section } from '../core/details.js';
 import {
   loadS1, loadCss, isNum, lambdaText, choiceRows, num, meanSd, seedsText, methodColour, cellEntity, lineEntity,
-  lazyEntity, unitColour,
+  lazyEntity, unitColour, lineRows, unitEntity, sc,
 } from './s1-common.js';
 
-const KINDS = ['ridge', 'knn', 'donors', 'splits', 'checks', 'validation', 'models', 'embeddings', 'grids'];
+const KINDS = ['ridge', 'knn', 'donors', 'splits', 'checks', 'validation', 'models', 'embeddings', 'grids',
+  'lines', 'folds', 'verify'];
 
 registerComponent('s1-table', {
   rerenderOn: ['theme'],
@@ -31,7 +35,7 @@ registerComponent('s1-table', {
     const kind = String(block.kind || '');
     if (!KINDS.includes(kind)) throw new Error(`s1-table: kind must be one of ${KINDS.join(', ')}.`);
     ctx.ui.loading(el, 'Loading…');
-    const [s1] = await Promise.all([loadS1(ctx), loadCss()]);
+    const [s1] = await Promise.all([loadS1(ctx, block.data), loadCss({ matrix: true })]);
     const wrap = ctx.ui.el('div', { class: 's1t-wrap' });
     const draw = BUILD[kind];
     await draw(wrap, block, ctx, s1);
@@ -219,6 +223,107 @@ const BUILD = {
       el('p', { class: 's1t-note' }, 'Inner folds: each training line is left out once; the settings are fitted on the other two training lines and scored on the left-out one. The held-out line is never used for a choice.'));
   },
 
+  // ---- S2 -------------------------------------------------------------------------------------------
+
+  /** One row per cell line: what it contributes to S2 (its knockdowns, folds, cells and genes). */
+  lines(wrap, block, ctx, s1) {
+    const { el } = ctx.ui;
+    const cols = [
+      ['Knockdowns', (sp) => sp.n_knockdowns, 'Every knockdown of the line is predicted once per split seed, in the fold that holds it out.'],
+      ['Outer folds', (sp) => sp.folds, 'The knockdowns are split into this many folds; each is predicted by a model trained on the others.'],
+      ['Split seeds', (sp) => sp.seeds, 'The split is drawn again with each seed; the values on this tab are the mean over the seeds.'],
+      ['Cells', (sp) => sp.n_cells, 'All cells of the prepared screen: the cells of the benchmarked knockdowns plus the control cells.'],
+      ['Control cells', (sp) => sp.n_control_cells, 'Cells with a non-targeting guide. A prediction is made of cells drawn from these.'],
+      ['Cells scored against', (sp) => sp.n_eval_cells, 'The measured cells the predicted cells are compared with.'],
+      ['Genes measured', (sp) => sp.n_panel_genes, 'The gene panel of the line: the most variable genes plus the knockdown targets measured in the screen.'],
+    ];
+    const head = el('tr', {}, el('th', { class: 's1t-first' }, 'Cell line'),
+      cols.map(([label]) => el('th', { class: 'num' }, label)));
+    const rows = s1.lines.map((l) => {
+      const sp = s1.split(l) || {};
+      const first = el('td', { class: 's1t-first' }, ctx.registry.lineLabel(l));
+      ctx.ui.bind(first, lineEntity(ctx, s1, l), { title: ctx.registry.lineLabel(l), subtitle: 'Cell line', rows: lineRows(ctx, s1, l) });
+      return el('tr', {}, first, cols.map(([label, pick, note]) => ctx.ui.bind(
+        el('td', { class: 'num' }, ctx.format.int(pick(sp))), null,
+        { title: `${ctx.registry.lineLabel(l)} · ${label.toLowerCase()}`, note })));
+    });
+    wrap.append(table(ctx, head, rows, true), el('p', { class: 's1t-note' },
+      'Every line is run on its own: a model never sees another line here. The four columns of the tables on this tab are four separate runs of the same benchmark.'));
+  },
+
+  /** What the outer folds chose, per method and cell line (S2: head and its parameter, or the fusion setting). */
+  folds(wrap, block, ctx, s1) {
+    const { el } = ctx.ui;
+    const list = s1.raw.choices?.folds || [];
+    if (!list.length) throw new Error('s1-table: the data file has no per-fold choices.');
+    const by = new Map(list.map((c) => [`${c.unit}|${c.line}`, c]));
+    const units = [...new Set(list.map((c) => c.unit))].filter((u) => s1.unit(u))
+      .sort((a, b) => s1.units.findIndex((u) => u.id === a) - s1.units.findIndex((u) => u.id === b));
+    const only = block.models ? (Array.isArray(block.models) ? block.models : [block.models]) : null;
+    const shown = only ? units.filter((u) => only.includes(s1.unit(u).model)) : units;
+    const head = el('tr', {}, el('th', { class: 's1t-first' }, 'Method'),
+      s1.lines.map((l) => el('th', {}, ctx.registry.lineLabel(l))));
+    const text = (c) => {
+      if (!c) return ctx.format.dash;
+      const kind = c.heads.length ? c.heads.map((h) => (h === 'knn' ? 'kNN' : h)).join(' / ') : null;
+      const range = c.param_min === null || c.param_min === undefined ? null
+        : c.param_min === c.param_max ? `${c.param_min}` : `${c.param_min}–${c.param_max}`;
+      return [kind, range].filter(Boolean).join(' ') || (c.candidates[0] ?? ctx.format.dash);
+    };
+    const rows = shown.map((u) => el('tr', {},
+      (() => {
+        const first = el('td', { class: 's1t-first' },
+          el('span', { class: 'bm-dot', style: { '--dot': unitColour(ctx, s1, u), display: 'inline-block', marginRight: '7px' } }),
+          s1.unit(u).label);
+        ctx.ui.bind(first, unitEntity(ctx, s1, u), { title: s1.unit(u).label, colour: unitColour(ctx, s1, u) });
+        return first;
+      })(),
+      s1.lines.map((l) => {
+        const c = by.get(`${u}|${l}`);
+        const td = el('td', {}, text(c));
+        if (c) {
+          ctx.ui.bind(td, null, {
+            title: s1.unit(u).label,
+            subtitle: `${ctx.registry.lineLabel(l)} · ${ctx.format.int(c.n_folds)} fold fits`,
+            colour: unitColour(ctx, s1, u),
+            rows: [
+              ['Fold fits', `${ctx.format.int(c.n_folds)} (${c.seeds.length} seeds × ${ctx.format.int(s1.split(l)?.folds)} folds)`],
+              ['Head', c.heads.length ? c.heads.map((h) => (h === 'knn' ? 'kNN' : h)).join(', ') : `fixed by the method (${s1.model(s1.unit(u).model)?.label ?? ''})`],
+              ['Parameter', c.param_min === null || c.param_min === undefined ? ctx.format.dash
+                : c.param_min === c.param_max ? `${c.param_min} in every fold` : `${c.param_min} to ${c.param_max}`],
+              ...(c.posts.length ? [['Preprocessing', c.posts.join(' · ')]] : []),
+              ...(c.candidates.length ? [['Fusion setting', c.candidates.join(' · ')]] : []),
+              ...(c.n_views ? [['Embeddings fused', ctx.format.int(c.n_views)]] : []),
+            ],
+          });
+        }
+        return td;
+      })));
+    wrap.append(table(ctx, head, rows), el('p', { class: 's1t-note' },
+      'One cell per method and line: the head the folds chose and the range of its parameter over the fold fits. Where the method fixes the head, the cell shows the parameter alone. Hover a cell for the preprocessing and the fusion setting. ',
+      s1.raw.method.selection));
+  },
+
+  /** The automatic checks of the S2 run, per cell line. */
+  verify(wrap, block, ctx, s1) {
+    const { el } = ctx.ui;
+    const c = s1.raw.checks;
+    if (!c?.rows) throw new Error('s1-table: the data file has no checks of this shape.');
+    const head = el('tr', {}, el('th', { class: 's1t-first' }, 'Check'),
+      s1.lines.map((l) => el('th', { class: 'num' }, ctx.registry.lineLabel(l))),
+      el('th', { class: 'num' }, 'All four'));
+    const rows = c.rows.map((r) => {
+      const first = el('td', { class: ['s1t-first', 's1t-wrap-text'] }, r.is_check ? el('span', { class: 's1t-ok' }, '✓ ') : null, r.what);
+      ctx.ui.bind(first, textEntity(r.is_check ? 'Check' : 'Count', r.is_check ? 'S2 check' : 'S2 count', r.what, `s2|check|${r.id}`),
+        { title: r.is_check ? 'Check' : 'Count', note: r.what });
+      return el('tr', {}, first,
+        s1.lines.map((l) => el('td', { class: 'num' }, ctx.format.int(r.by_line[l]))),
+        el('td', { class: 'num' }, ctx.format.int(s1.lines.reduce((a, l) => a + (r.by_line[l] || 0), 0))));
+    });
+    wrap.append(table(ctx, head, rows), el('p', { class: 's1t-note' },
+      `${ctx.format.int(c.failed)} of the comparisons disagree. ${c.note}`));
+  },
+
   checks(wrap, block, ctx, s1) {
     const { el } = ctx.ui;
     const c = s1.raw.checks;
@@ -310,7 +415,7 @@ const BUILD = {
     const role = { baseline: 'baseline', model: 'model', reference: 'reference' };
     const rows = s1.models.map((m) => {
       const first = el('td', { class: 's1t-first' }, el('span', { class: 'bm-dot', style: { '--dot': methodColour(ctx, m.id), display: 'inline-block', marginRight: '7px' } }), m.label);
-      ctx.ui.bind(first, textEntity(m.label, 'S1 method', m.description, `s1|model|${m.id}`), { title: m.label, colour: methodColour(ctx, m.id), note: m.description });
+      ctx.ui.bind(first, textEntity(m.label, `${sc(s1)} method`, m.description, `${s1.scenario}|model|${m.id}`), { title: m.label, colour: methodColour(ctx, m.id), note: m.description });
       return el('tr', {}, first, el('td', {}, role[m.kind] || m.kind), el('td', { class: 's1t-wrap-text' }, m.description));
     });
     wrap.append(table(ctx, head, rows));
@@ -321,7 +426,7 @@ const BUILD = {
     const head = el('tr', {}, el('th', { class: 's1t-first' }, 'Embedding'), el('th', {}, 'Built from'));
     const rows = embRows(s1).map((e) => {
       const first = el('td', { class: 's1t-first' }, e.label, e.control ? el('span', { class: 's1-tag-control', style: { marginLeft: '8px' } }, 'control') : null);
-      ctx.ui.bind(first, textEntity(e.label, e.control ? 'Control embedding' : 'Embedding', e.description, `s1|emb|${e.id}`), { title: e.label, note: e.description });
+      ctx.ui.bind(first, textEntity(e.label, e.control ? 'Control embedding' : 'Embedding', e.description, `${s1.scenario}|emb|${e.id}`), { title: e.label, note: e.description });
       return el('tr', {}, first, el('td', { class: 's1t-wrap-text' }, e.description));
     });
     wrap.append(table(ctx, head, rows));

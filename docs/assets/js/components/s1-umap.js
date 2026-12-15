@@ -1,18 +1,27 @@
 /**
- * `s1-umap` block: UMAPs of the measured and predicted knockdown changes of S1 (unseen cell line).
+ * `s1-umap` block: UMAPs of the knockdown changes of S1 (unseen cell line) and S2 (unseen knockdown).
  *
  *   - type: s1-umap
- *     mode: lines        the knockdowns measured in all four lines, each in each line: one point per knockdown
- *                        and line, coloured by line. Search (or click) a gene to mark its four points.
+ *     mode: lines        S1: the knockdowns measured in all four lines, each in each line: one point per
+ *                        knockdown and line, coloured by line. Search (or click) a gene to mark its four points.
  *   - type: s1-umap
- *     mode: predicted    one held-out line: the measured changes of its test knockdowns make the map, and the
- *                        predictions of each method are placed on the same map (they do not move it). Search
- *                        (or click) a gene to connect its measured point with its predictions.
+ *     mode: predicted    S1: one held-out line: the measured changes of its test knockdowns make the map, and
+ *                        the predictions of each method are placed on the same map (they do not move it).
+ *                        Search (or click) a gene to connect its measured point with its predictions.
  *     line: k562         start line (a picker offers the four)
  *     methods: [copy, emb, knn, train_mean, ctx]   methods shown at the start (the others can be switched on)
+ *   - type: s1-umap
+ *     mode: s2-scored    S2: every knockdown of one line by its measured change, coloured by the score one
+ *                        method got on it. Pickers for the line, the method and the metric.
+ *     method: fusion_attention_knn   start method (the run id of the map file)
+ *     metric: pds_cosine             start metric
+ *   - type: s1-umap
+ *     mode: s2-folds     S2: the same map, coloured by the outer fold that held each knockdown out, with a
+ *                        picker for the split seed.
  *
- * Data: docs/data/s1/umap_lines.json and umap_<line>.json (build/sources/s1_umap.py: PCA-50 + UMAP by
- * umap-learn, predictions placed with UMAP.transform). Hover a point for its numbers; click it for details.
+ * Data: docs/data/s1/umap_lines.json, s1/umap_<line>.json and s2/umap_<line>.json (build/sources/s1_umap.py
+ * and s2_umap.py: PCA-50 + UMAP by umap-learn; S1 predictions placed with UMAP.transform, S2 scores copied
+ * from docs/data/knockdowns/<line>.json). Hover a point for its numbers; click it for its full record.
  */
 import { registerComponent } from '../core/registry.js';
 import { kv, section } from '../core/details.js';
@@ -27,7 +36,8 @@ registerComponent('s1-umap', {
   async render(el, block, ctx) {
     ctx.ui.loading(el, 'Loading the map…');
     await loadCss();
-    if (block.mode === 'predicted') await renderPredicted(el, block, ctx);
+    if (block.mode === 's2-scored' || block.mode === 's2-folds') await renderS2(el, block, ctx);
+    else if (block.mode === 'predicted') await renderPredicted(el, block, ctx);
     else await renderLines(el, block, ctx);
   },
 });
@@ -469,6 +479,294 @@ async function renderPredicted(el, block, ctx) {
       if (!info || info.kind === 'overlay') return;
       if (info.kind === 'single') ctx.details.open(methodEntity(info.method));
       else select(d.perts[pt.customdata], true);
+    },
+  });
+}
+
+// ---- S2: every knockdown of one line, by its fold or by a method's score -----------------------------------
+
+const FOLD_LETTER = ['A', 'B', 'C', 'D', 'E', 'F'];
+const seedList = (seeds) => (seeds.length === 1 ? `split seed ${seeds[0]} only` : `mean over ${seeds.length} split seeds`);
+const quantile = (sorted, q) => {
+  if (!sorted.length) return 0;
+  const i = (sorted.length - 1) * q;
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+};
+
+async function renderS2(el, block, ctx) {
+  const { ui } = ctx;
+  const scored = block.mode === 's2-scored';
+  const s1 = await loadS1(ctx, block.index || 's2/scores.json');
+  const bs = ctx.blockState;
+  const lines = s1.lines;
+  if (!bs.line || !lines.includes(bs.line)) bs.line = lines.includes(block.line) ? block.line : lines[0];
+
+  const root = ui.el('div', { class: 's1u' });
+  const plot = ui.el('div', { class: 's1u-plot', role: 'img' });
+  const selected = ui.el('div', { class: 's1u-selected', 'aria-live': 'polite' });
+  const legend = ui.el('div', { class: scored ? 's1u-legend' : 's1u-chips', role: scored ? null : 'group', 'aria-label': scored ? null : 'Folds shown' });
+  const caption = ui.el('p', { class: 's1u-caption' });
+  const caption2 = ui.el('p', { class: 's1u-caption' });
+  const picks = ui.el('span', { class: 's1u-picks' });
+  let d = null;
+  let index = new Map();
+  let traceInfo = [];
+
+  const search = ui.searchBox({
+    placeholder: 'Find a gene…',
+    suggest: (q) => (d ? suggester(d.perts)(q) : []),
+    onSubmit: (v) => { const g = d?.perts.find((x) => x.toUpperCase() === String(v || '').trim().toUpperCase()); if (g) select(g, false); },
+  });
+  const clear = ui.button({ label: 'Clear', small: true, title: 'Remove the marked gene', onClick: () => select(null, false) });
+  const linePick = ui.el('span', { class: 'bm-view' }, ui.el('span', { class: 'bm-view-label' }, 'Cell line'),
+    ui.segmented({
+      title: 'Cell line',
+      options: lines.map((l) => ({ value: l, label: ctx.registry.lineLabel(l) })),
+      value: bs.line,
+      onChange: (v) => { bs.line = v; load(); },
+    }));
+  root.append(ui.el('div', { class: 's1u-controls' }, linePick, picks, search, clear), legend, plot, selected, caption, caption2);
+  el.replaceChildren(root);
+
+  // ---- the current colouring
+  const method = () => d.methods.find((m) => m.run === bs.method) || d.methods[0];
+  const metric = () => d.metrics.find((m) => m.id === bs.metric) || d.metrics[0];
+  const seedIndex = () => Math.max(0, d.seeds.indexOf(bs.seed));
+
+  function ramp() {
+    const m = metric();
+    const vals = method().values[m.id] || [];
+    const ok = vals.filter(isNum).sort((a, b) => a - b);
+    const lo = quantile(ok, 0.02);
+    const hi = quantile(ok, 0.98);
+    const span = hi - lo > 1e-12 ? hi - lo : 1;
+    return {
+      lo, hi, metric: m,
+      at: (v) => {
+        const t = Math.min(1, Math.max(0, (v - lo) / span));
+        return ctx.colours.sequential(m.higher ? t : 1 - t);
+      },
+    };
+  }
+
+  function renderPicks() {
+    const items = [];
+    if (scored) {
+      items.push(ui.select({
+        label: 'Method',
+        title: 'Whose score the colour shows',
+        options: d.methods.map((m) => ({ value: m.run, label: m.label })),
+        value: method().run,
+        onChange: (v) => { bs.method = v; renderLegend(); redraw(); },
+      }));
+      items.push(ui.select({
+        label: 'Metric',
+        title: 'Metric shown',
+        options: d.metrics.map((m) => ({ value: m.id, label: `${m.label} (${m.source})` })),
+        value: metric().id,
+        onChange: (v) => { bs.metric = v; renderLegend(); redraw(); },
+      }));
+    } else {
+      items.push(ui.el('span', { class: 'bm-view' }, ui.el('span', { class: 'bm-view-label' }, 'Split seed'),
+        ui.segmented({
+          title: 'Which of the three split seeds the folds come from',
+          options: d.seeds.map((s) => ({ value: String(s), label: `Seed ${s}` })),
+          value: String(d.seeds[seedIndex()]),
+          onChange: (v) => { bs.seed = Number(v); redraw(); },
+        })));
+    }
+    picks.replaceChildren(...items);
+  }
+
+  function renderLegend() {
+    if (scored) {
+      const r = ramp();
+      const stops = Array.from({ length: 9 }, (_, i) => ctx.colours.sequential(r.metric.higher ? i / 8 : 1 - i / 8));
+      legend.replaceChildren(
+        ui.el('span', { class: 's1u-legend-label' }, `${r.metric.label} per knockdown`),
+        ui.el('span', {}, ctx.format.num(r.lo, r.metric.digits)),
+        ui.el('span', { class: 's1u-legend-bar', style: { background: `linear-gradient(90deg, ${stops.join(', ')})` }, 'aria-hidden': 'true' }),
+        ui.el('span', {}, ctx.format.num(r.hi, r.metric.digits)),
+        ui.el('span', { class: 's1t-muted' },
+          `(2nd to 98th percentile; ${r.metric.higher ? 'higher' : 'lower'} is better)`));
+      return;
+    }
+    if (!bs.hiddenFolds) bs.hiddenFolds = [];
+    const items = [];
+    for (let f = 0; f < d.n_folds; f += 1) {
+      items.push(chip(ctx, `Fold ${FOLD_LETTER[f]}`, ctx.colours.categorical(f), !bs.hiddenFolds.includes(f), (on) => {
+        bs.hiddenFolds = on ? bs.hiddenFolds.filter((x) => x !== f) : [...bs.hiddenFolds, f];
+        redraw();
+      }, { title: `Show or hide the knockdowns held out in fold ${FOLD_LETTER[f]}` }));
+    }
+    legend.replaceChildren(...items);
+  }
+
+  function foldText(i) {
+    return d.seeds.map((s, si) => `seed ${s}: fold ${FOLD_LETTER[d.folds[si][i]]}`).join(', ');
+  }
+
+  function renderCaptions() {
+    const line = ctx.registry.lineLabel(bs.line);
+    if (scored) {
+      const m = method();
+      const mt = metric();
+      const have = m.metrics.find((x) => x.metric === mt.id);
+      const n = have ? have.scored : 0;
+      caption.textContent = `${ctx.format.int(d.perts.length)} knockdowns of ${line}, over ${ctx.format.int(d.n_genes_used)} genes. `
+        + `${m.label}: ${ctx.format.int(n)} of ${ctx.format.int(d.perts.length)} knockdowns have ${mt.label}`
+        + `${have && have.seeds.length ? ` (${seedList(have.seeds)})` : ''}`
+        + `${m.fallback.length ? `; ${ctx.format.int(m.fallback.length)} are marked as not covered by the embedding` : ''}.`;
+      caption2.textContent = `${d.method.map} ${d.method.scores}${m.fallback.length ? ` ${d.method.fallback}` : ''}`;
+      return;
+    }
+    const share = d.summary.mean_same_fold_share;
+    caption.textContent = `${ctx.format.int(d.perts.length)} knockdowns of ${line} in ${d.n_folds} outer folds, redrawn under ${d.seeds.length} split seeds. `
+      + `Of a knockdown's ${d.n_neighbours} nearest neighbours on this map, ${pct(ctx, share)} are in its own fold - `
+      + `${pct(ctx, d.summary.chance_same_fold_share)} is what a split that ignores the map gives.`;
+    caption2.textContent = `${d.method.map} ${d.method.folds}`;
+  }
+
+  function renderSelected() {
+    if (!bs.gene || !index.has(bs.gene)) {
+      selected.replaceChildren(ui.el('span', { class: 's1t-muted' }, 'Search or click a knockdown to mark it.'));
+      return;
+    }
+    const i = index.get(bs.gene);
+    const bits = [ui.el('b', {}, bs.gene), ` · held out in ${foldText(i)}`];
+    if (scored) {
+      const v = (method().values[metric().id] || [])[i];
+      bits.push(` · ${metric().label} ${isNum(v) ? ctx.format.num(v, metric().digits) : 'not scored'}`);
+    }
+    selected.replaceChildren(ui.el('span', {}, ...bits),
+      ui.link({ type: 'gene', gene: bs.gene, line: bs.line }, 'Full record'));
+  }
+
+  function select(g, open) {
+    bs.gene = g;
+    search.value = g || '';
+    redraw();
+    if (open && g) ctx.details.open({ type: 'gene', gene: g, line: bs.line });
+  }
+
+  function draw() {
+    if (!d) return Promise.resolve();
+    const narrow = root.clientWidth < 560;
+    const size = narrow ? 4.5 : 5.5;
+    const traces = [];
+    traceInfo = [];
+    const push = (idx, colour, info, symbol) => {
+      if (!idx.length) return;
+      traces.push({
+        type: 'scattergl', mode: 'markers', hoverinfo: 'none',
+        x: idx.map((i) => d.x[i]), y: idx.map((i) => d.y[i]), customdata: idx,
+        marker: {
+          color: colour, size: symbol === 'diamond' ? size + 2.5 : size, opacity: 0.8,
+          symbol: symbol || 'circle',
+          line: symbol === 'diamond' ? { width: 1, color: ctx.colours.token('--text') } : { width: 0 },
+        },
+      });
+      traceInfo.push(info);
+    };
+    if (scored) {
+      const r = ramp();
+      const m = method();
+      const vals = m.values[r.metric.id] || [];
+      const fb = new Set(m.fallback);
+      const plain = [];
+      const missing = [];
+      const marked = [];
+      d.perts.forEach((_, i) => {
+        if (!isNum(vals[i])) missing.push(i);
+        else if (fb.has(i)) marked.push(i);
+        else plain.push(i);
+      });
+      push(plain, plain.map((i) => r.at(vals[i])), { kind: 'scored' });
+      push(marked, marked.map((i) => r.at(vals[i])), { kind: 'scored' }, 'diamond');
+      push(missing, ctx.colours.token('--border-strong'), { kind: 'scored' });
+    } else {
+      const f = d.folds[seedIndex()];
+      for (let k = 0; k < d.n_folds; k += 1) {
+        if ((bs.hiddenFolds || []).includes(k)) continue;
+        const idx = [];
+        f.forEach((v, i) => { if (v === k) idx.push(i); });
+        push(idx, ctx.colours.categorical(k), { kind: 'fold', fold: k });
+      }
+    }
+    if (bs.gene && index.has(bs.gene)) {
+      const i = index.get(bs.gene);
+      traces.push({
+        type: 'scatter', mode: 'markers+text', x: [d.x[i]], y: [d.y[i]], hoverinfo: 'skip',
+        text: [bs.gene], textposition: 'top center',
+        textfont: { size: 12.5, color: ctx.colours.token('--text') },
+        marker: { size: 15, color: 'rgba(0,0,0,0)', symbol: 'circle-open', line: { width: 2.6, color: ctx.colours.token('--text') } },
+      });
+      traceInfo.push({ kind: 'overlay' });
+    }
+    plot.setAttribute('aria-label', scored
+      ? `UMAP of the ${d.perts.length} knockdowns of ${ctx.registry.lineLabel(bs.line)}, coloured by the ${metric().label} of ${method().label}`
+      : `UMAP of the ${d.perts.length} knockdowns of ${ctx.registry.lineLabel(bs.line)}, coloured by the outer fold that held each out`);
+    const ready = ctx.plotly.plot(plot, traces, layout(ctx, narrow, `s2-${bs.line}`), CONFIG);
+    renderSelected();
+    return ready;
+  }
+
+  function redraw() {
+    renderCaptions();
+    return draw();
+  }
+
+  const tip = (pt) => {
+    const info = traceInfo[pt.curveNumber];
+    if (!info || info.kind === 'overlay') return null;
+    const i = pt.customdata;
+    const g = d.perts[i];
+    const rows = [];
+    let colour = ctx.colours.categorical(info.fold || 0);
+    if (scored) {
+      const m = method();
+      const mt = metric();
+      const v = (m.values[mt.id] || [])[i];
+      colour = isNum(v) ? ramp().at(v) : ctx.colours.token('--border-strong');
+      rows.push([mt.label, isNum(v) ? ctx.format.num(v, mt.digits) : 'not scored in any seed']);
+      if (m.fallback.includes(i)) rows.push(['Covered by the embedding', 'no - the run predicts the training average']);
+    }
+    rows.push(['Held out in', foldText(i)], ['Cells in the screen', ctx.format.int(d.cells[i])],
+      ['Size of the change (RMS)', ctx.format.num(d.size[i], 3)]);
+    return {
+      title: g,
+      subtitle: scored ? `${method().label} · ${ctx.registry.lineLabel(bs.line)}` : `Knockdown of ${ctx.registry.lineLabel(bs.line)}`,
+      colour,
+      rows,
+      hint: 'Click for its full record',
+    };
+  };
+
+  let mine = 0;
+  async function load() {
+    const token = ++mine;
+    const data = await ctx.data.json((block.data || 's2/umap_{line}.json').replace('{line}', bs.line));
+    if (token !== mine) return;
+    d = data;
+    index = new Map(d.perts.map((g, i) => [g, i]));
+    if (bs.gene && !index.has(bs.gene)) bs.gene = null;
+    if (!d.methods.some((m) => m.run === bs.method)) bs.method = d.methods.some((m) => m.run === block.method) ? block.method : d.methods[0].run;
+    if (!d.metrics.some((m) => m.id === bs.metric)) bs.metric = d.metrics.some((m) => m.id === block.metric) ? block.metric : d.metrics[0].id;
+    if (!d.seeds.includes(bs.seed)) bs.seed = d.seeds[0];
+    search.value = bs.gene || '';
+    renderPicks();
+    renderLegend();
+    await redraw();
+  }
+
+  await load();
+  wire(ctx, plot, {
+    tip,
+    click: (pt) => {
+      const info = traceInfo[pt.curveNumber];
+      if (info && info.kind !== 'overlay') select(d.perts[pt.customdata], true);
     },
   });
 }

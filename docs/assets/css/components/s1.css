@@ -242,6 +242,23 @@
   font-size: 13px;
 }
 .s1u-selected b { color: var(--text); }
+.s1u-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.s1u-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.s1u-legend-label { color: var(--text-2); font-weight: 500; }
+.s1u-legend-bar {
+  width: 160px;
+  height: 10px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
 
 /* ---- small screens ----------------------------------------------------------------------- */
 @media (max-width: 640px) {

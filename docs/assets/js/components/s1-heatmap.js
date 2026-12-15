@@ -14,6 +14,8 @@
  *     mode: embeddings      every embedding: rows = the real embeddings (sorted by the ridge 4-line mean),
  *                           then the controls; column groups = models × (four lines + their mean)
  *     models: [emb, knn, emb_ctx]
+ *     kinds: [single]       which rows: the `kind` of the data file's embeddings (S2: single, fusion,
+ *                           ablation). Left out, every row is shown.
  *     metric: pds_cosine    start metric; metric_picker: true offers the others
  *     set / set_toggle      as above
  *     view: values | train_mean | ridge     values (one blue from chance), or the difference to the training
@@ -21,7 +23,11 @@
  *     views: [...]          the views offered (default all three)
  *     references: true      rows of the training average and the cross-line mean in the values view
  *
- * Numbers come only from docs/data/s1/scores.json (build/sources/s1.py). Hover a cell for mean ± SD, seeds
+ *   data: s1/scores.json | s2/scores.json   the file to draw (default s1/scores.json). Both scenarios have
+ *                           the same shape, so every option above works on either; the reference rows and the
+ *                           model the "Δ ridge" view compares with are named by the file, not here.
+ *
+ * Numbers come only from the data file (build/sources/s1.py, s2.py). Hover a cell for mean ± SD, seeds
  * and knockdowns; click it (or Enter) for the details. Arrow keys move between the cells.
  */
 import { registerComponent } from '../core/registry.js';
@@ -29,6 +35,7 @@ import { wireKeyboard } from './benchmark-matrix.js';
 import {
   loadS1, loadCss, isNum, clamp01, good, betterText, arrow, num, signed, meanSd, versus, seedsText, lineLabel,
   methodColour, unitColour, choiceText, cellEntity, unitEntity, lineEntity, metricEntity, lazyEntity,
+  lineKicker, lineRows, sc,
 } from './s1-common.js';
 
 const asArray = (v) => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
@@ -44,7 +51,7 @@ registerComponent('s1-heatmap', {
 
   async render(el, block, ctx) {
     ctx.ui.loading(el, 'Loading the S1 results…');
-    const [s1] = await Promise.all([loadS1(ctx), loadCss({ matrix: true })]);
+    const [s1] = await Promise.all([loadS1(ctx, block.data), loadCss({ matrix: true })]);
     if (block.mode === 'embeddings') renderEmbeddings(el, block, ctx, s1);
     else renderOverview(el, block, ctx, s1);
   },
@@ -126,22 +133,24 @@ function renderOverview(el, block, ctx, s1) {
   const draw = () => {
     current = overviewTable(ctx, s1, metrics, units, bs.set);
     ui.scroller.replaceChildren(current.table);
-    ui.foot.replaceChildren(`Rows: ${s1.raw.method.overview} ${s1.set(bs.set).description} ${s1.raw.method.values}`);
+    ui.foot.replaceChildren([s1.raw.method.overview && `Rows: ${s1.raw.method.overview}`,
+      s1.set(bs.set).description, s1.raw.method.values].filter(Boolean).join(' '));
     ctx.tooltip.hide();
   };
   if (block.set_toggle !== false) ui.toolbar.append(setToggle(ctx, s1, bs, draw));
   ui.toolbar.append(ctx.ui.el('span', { class: 'bm-spacer' }), csvButton(ctx, () => `s1-at-a-glance-${bs.set}.csv`, () => current?.csv));
-  ui.legend.append(...overviewLegend(ctx));
+  ui.legend.append(...overviewLegend(ctx, s1));
   el.replaceChildren(ui.root);
   draw();
 }
 
-function overviewLegend(ctx) {
+function overviewLegend(ctx, s1) {
   const { el } = ctx.ui;
   return [
     el('span', {}, 'Shading per line column within each metric: the strongest colour is the best row.'),
-    el('span', {}, el('span', { class: 's1-legend-mark', style: { '--ref': methodColour(ctx, 'train_mean') } }), 'training average'),
-    el('span', {}, el('span', { class: 's1-legend-mark', style: { '--ref': methodColour(ctx, 'copy') } }), 'cross-line mean'),
+    ...s1.references.map((u) => el('span', {},
+      el('span', { class: 's1-legend-mark', style: { '--ref': methodColour(ctx, s1.unit(u).model) } }),
+      s1.unit(u).label.toLowerCase())),
     el('span', {}, el('span', { class: 'bm-leg-seed', 'aria-hidden': 'true' }), ' one seed only (DE overlap: seed 0)'),
   ];
 }
@@ -184,7 +193,7 @@ function overviewTable(ctx, s1, metrics, units, set) {
     }
     const means = new Map(units.map((u) => [u, s1.mean4(u, set, mid)?.mean]));
     const barT = barScale(m, [...means.values()].filter(isNum));
-    const marks = ['train_mean', 'copy'].filter((u) => s1.unit(u))
+    const marks = s1.references
       .map((u) => ({ unit: u, mean: s1.mean4(u, set, mid)?.mean, colour: methodColour(ctx, s1.unit(u).model) }))
       .filter((mk) => isNum(mk.mean));
     const rank = (u, l) => {
@@ -203,10 +212,11 @@ function overviewTable(ctx, s1, metrics, units, set) {
         const best = units.find((u) => rank(u, l) === 1);
         return {
           title: ctx.registry.lineLabel(l),
-          subtitle: 'Held-out cell line',
+          subtitle: lineKicker(s1),
           rows: [
-            ['Test knockdowns', ctx.format.int(s1.n(set, l))],
-            ['Training knockdowns', ctx.format.int(s1.split(l)?.n_train)],
+            ...(s1.scenario === 's2' ? lineRows(ctx, s1, l)
+              : [['Test knockdowns', ctx.format.int(s1.n(set, l))],
+                ['Training knockdowns', ctx.format.int(s1.split(l)?.n_train)]]),
             ['Best row here', best ? `${s1.unit(best).label} (${num(ctx, m, s1.value(best, l, set, mid).mean)})` : ctx.format.dash],
           ],
         };
@@ -284,8 +294,9 @@ function cellTip(ctx, s1, u, line, set, m, colour, rank, nRows) {
   if (!v) return { ...base, rows: [['Value', 'none']], note: 'No value for this combination.' };
   const ref = (other) => s1.value(other, line, set, m.id)?.mean;
   const rows = [['Mean ± SD', meanSd(ctx, m, v), { strong: true }], ['Seeds', seedsText(v)], ['Test knockdowns', ctx.format.int(s1.n(set, line))]];
-  if (u !== 'train_mean') rows.push(['vs training average', versus(ctx, m, v.mean - ref('train_mean'))]);
-  if (u !== 'copy') rows.push(['vs cross-line mean', versus(ctx, m, v.mean - ref('copy'))]);
+  for (const r of s1.references) {
+    if (u !== r && isNum(ref(r))) rows.push([`vs ${s1.unit(r).label.toLowerCase()}`, versus(ctx, m, v.mean - ref(r))]);
+  }
   const ch = choiceText(s1, u, line);
   if (ch) rows.push(['Chosen setting', ch]);
   if (rank && nRows) rows.push(['Rank in this column', `${rank} of ${nRows}`]);
@@ -298,8 +309,9 @@ function meanTip(ctx, s1, u, set, m, colour) {
   const rows = [['Mean of 4 lines', mv ? num(ctx, m, mv.mean) : ctx.format.dash, { strong: true }]];
   for (const l of s1.lines) rows.push([ctx.registry.lineLabel(l), meanSd(ctx, m, s1.value(u, l, set, m.id))]);
   const other = (o) => s1.mean4(o, set, m.id)?.mean;
-  if (mv && u !== 'train_mean') rows.push(['vs training average', versus(ctx, m, mv.mean - other('train_mean'))]);
-  if (mv && u !== 'copy') rows.push(['vs cross-line mean', versus(ctx, m, mv.mean - other('copy'))]);
+  for (const r of s1.references) {
+    if (mv && u !== r && isNum(other(r))) rows.push([`vs ${s1.unit(r).label.toLowerCase()}`, versus(ctx, m, mv.mean - other(r))]);
+  }
   return {
     title: unit.label,
     subtitle: `${m.label} · mean of 4 lines · ${s1.set(set).short} test set`,
@@ -316,16 +328,19 @@ function renderEmbeddings(el, block, ctx, s1) {
   const bs = ctx.blockState;
   const models = asArray(block.models ?? ['emb', 'knn', 'emb_ctx']).filter((id) => s1.model(id));
   if (!models.length) throw new Error('s1-heatmap: `models` names no S1 model.');
-  const views = VIEWS.filter((v) => !block.views || asArray(block.views).includes(v.value));
+  const compare = s1.raw.compare_model || 'emb';
+  const views = VIEWS.filter((v) => (!block.views || asArray(block.views).includes(v.value))
+    && (v.value !== 'ridge' || s1.model(compare)));
   if (!bs.metric || !s1.metric(bs.metric)) bs.metric = s1.metric(block.metric) ? block.metric : s1.metrics[0].id;
   if (!bs.set || !s1.set(bs.set)) bs.set = s1.set(block.set) ? block.set : s1.sets[0].id;
   if (!bs.view || !views.some((v) => v.value === bs.view)) bs.view = views.some((v) => v.value === block.view) ? block.view : views[0].value;
   const showRefs = block.references !== false;
+  const kinds = block.kinds ? asArray(block.kinds) : null;  // which rows: embedding kinds of the data file
 
   const sh = shell(ctx, 's1-emb');
   let current = null;
   const draw = () => {
-    current = embeddingsTable(ctx, s1, { models, metric: bs.metric, set: bs.set, view: bs.view, showRefs });
+    current = embeddingsTable(ctx, s1, { models, metric: bs.metric, set: bs.set, view: bs.view, showRefs, kinds });
     sh.scroller.replaceChildren(current.table);
     sh.legend.replaceChildren(...current.legend);
     sh.foot.replaceChildren(current.foot);
@@ -357,20 +372,23 @@ function embeddingsTable(ctx, s1, opt) {
   const { set, view } = opt;
   const lines = s1.lines;
   const cols = [...lines, 'mean'];
-  const models = view === 'ridge' ? opt.models.filter((x) => x !== 'emb') : opt.models;
+  const compare = s1.raw.compare_model || 'emb';
+  const models = view === 'ridge' ? opt.models.filter((x) => x !== compare) : opt.models;
   if (!models.length) throw new Error('s1-heatmap: the "Δ ridge" view needs a model other than ridge.');
   const valueOf = (u, c) => (c === 'mean' ? s1.mean4(u, set, m.id)?.mean : s1.value(u, c, set, m.id)?.mean);
-  const refOf = (model, emb) => (view === 'train_mean' ? 'train_mean' : view === 'ridge' ? s1.unitOf('emb', emb) : null);
+  const refOf = (model, emb) => (view === 'train_mean' ? 'train_mean' : view === 'ridge' ? s1.unitOf(compare, emb) : null);
 
   // rows: real embeddings by the ridge (or first model's) 4-line mean, best first; then the controls
-  const sortModel = opt.models.includes('emb') ? 'emb' : opt.models[0];
+  const sortModel = opt.models.includes(compare) ? compare : opt.models[0];
   const score = (e) => { const v = valueOf(s1.unitOf(sortModel, e.id), 'mean'); return isNum(v) ? good(m, v) : -Infinity; };
-  const real = s1.embeddings.filter((e) => !e.control).sort((a, b) => score(b) - score(a));
-  const controls = s1.embeddings.filter((e) => e.control);
+  const kinds = opt.kinds;
+  const mine = s1.embeddings.filter((e) => !kinds || kinds.includes(e.kind || 'single'));
+  const real = mine.filter((e) => !e.control).sort((a, b) => score(b) - score(a));
+  const controls = mine.filter((e) => e.control);
 
   // the numbers of every cell first (colour scales need all of them)
   const cell = new Map();
-  for (const e of s1.embeddings) {
+  for (const e of mine) {
     for (const model of models) {
       const u = s1.unitOf(model, e.id);
       for (const c of cols) {
@@ -436,7 +454,7 @@ function embeddingsTable(ctx, s1, opt) {
   for (const model of models) {
     const mdl = s1.model(model);
     const btn = el('button', { type: 'button', class: 's1-group', style: { '--g': methodColour(ctx, model) } }, mdl.label);
-    ui.bind(btn, lazyEntity({ kicker: 'S1 model', title: mdl.label, key: `s1|model|${model}` }, () => {
+    ui.bind(btn, lazyEntity({ kicker: `${sc(s1)} method`, title: mdl.label, key: `${s1.scenario}|model|${model}` }, () => {
       const box = el('div', { class: 'prose prose--sm' });
       ctx.md.render(box, mdl.description || '');
       return box;
@@ -467,7 +485,7 @@ function embeddingsTable(ctx, s1, opt) {
     const tr = el('tr', { class: 'bm-row', dataset: { emb: e.id } });
     const name = el('button', { type: 'button', class: 'bm-name', title: e.label },
       el('span', { class: 'bm-name-full' }, e.label));
-    ui.bind(name, lazyEntity({ kicker: 'Embedding', title: e.label, subtitle: e.control ? 'Control' : '', key: `s1|emb|${e.id}` }, () => {
+    ui.bind(name, lazyEntity({ kicker: 'Embedding', title: e.label, subtitle: e.control ? 'Control' : '', key: `${s1.scenario}|emb|${e.id}` }, () => {
       const box = el('div', { class: 'prose prose--sm' });
       ctx.md.render(box, e.description || '');
       return box;
@@ -507,7 +525,7 @@ function embeddingsTable(ctx, s1, opt) {
   // reference rows (values view): the training average and the cross-line mean, the same in every group
   if (opt.showRefs && view === 'values') {
     body.append(el('tr', { class: 'bm-refsep', 'aria-hidden': 'true' }, el('td', { colspan: String(nCols) }, el('span', {}, 'References (not coloured)'))));
-    for (const u of ['train_mean', 'copy'].filter((x) => s1.unit(x))) {
+    for (const u of s1.references) {
       nav.row();
       const unit = s1.unit(u);
       const colour = methodColour(ctx, unit.model);
@@ -532,7 +550,10 @@ function embeddingsTable(ctx, s1, opt) {
   table.append(body);
   wireKeyboard(ctx, table, nav.grid);
   ctx.zoom.table(table, { cells: 'td.bm-v' });
-  const sortNote = ` Rows: the ${real.length} embeddings sorted by the 4-line mean of ${s1.model(sortModel).label} (best first), then the ${controls.length} controls.`;
+  const rowWord = kinds && kinds.length === 1 && kinds[0] === 'fusion' ? 'fusion techniques'
+    : kinds && kinds.length === 1 && kinds[0] === 'ablation' ? 'view changes' : 'embeddings';
+  const sortNote = ` Rows: the ${real.length} ${rowWord} sorted by the 4-line mean of ${s1.model(sortModel).label} (best first)`
+    + (controls.length ? `, then the ${controls.length} controls.` : '.');
   return { table, csv, legend, foot: foot + sortNote };
 }
 
