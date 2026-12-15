@@ -1,0 +1,71 @@
+# Key messages of the S2 pages (unseen knockdown, seen cell line).
+# Every number is a macro filled from docs/data/s2/scores.json at render time; nothing is typed in by hand.
+# Macros: {{s1v:units:metric:what:set}} a value, {{s1d:a:b:metric:what:set}} a difference. The S2 test set is
+# "all", so every macro names it explicitly.
+findings:
+
+  # ---- summary ---------------------------------------------------------------------------------------
+  - id: embedding-signal
+    title: The embedding carries real information
+    text: >-
+      The best embedding reaches {{s1v:single__string_functional:pds_cosine:mean:all}} PDS (cosine) against
+      {{s1v:train_mean:pds_cosine:mean:all}} for the training average and
+      {{s1v:single__hyenadna:pds_cosine:mean:all}} for the DNA model HyenaDNA, which sits at a guess. Knowing
+      which gene was knocked down is worth something even when the cell line is already familiar.
+    value: {unit: single__string_functional, metric: pds_cosine, set: all}
+    link: s2/embeddings
+
+  - id: network-leads
+    title: Network embeddings lead
+    text: >-
+      STRING is the best single embedding in every line
+      ({{s1v:single__string_functional:pds_cosine:perline:all}}); its node2vec version follows at
+      {{s1v:single__string_node2vec:pds_cosine:mean:all}}. DepMap, which wins the unseen-line task, is only
+      {{s1v:single__depmap_1178:pds_cosine:mean:all}} here.
+    link: s2/embeddings
+
+  - id: fusion-ties
+    title: Fusion does not beat the best single embedding
+    text: >-
+      The best fusion is attention pooling with a kNN head
+      ({{s1v:fusion_knn__attention:pds_cosine:mean:all}}) against
+      {{s1v:single__string_functional:pds_cosine:mean:all}} for STRING alone - a difference of
+      {{s1d:fusion_knn__attention:single__string_functional:pds_cosine:mean:all}}. Combining nine embeddings
+      buys almost nothing over picking the right one.
+    value: {unit: fusion_knn__attention, metric: pds_cosine, set: all}
+    link: s2/fusion
+
+  - id: far-from-ceiling
+    title: Everything is far from the ceiling
+    text: >-
+      Cell Eval 2's Upper Bound - what a perfect prediction could reach given the noise of the measured cells -
+      is {{s1v:upper_bound:pds_cosine:mean:all}}. The best model reaches
+      {{s1v:fusion_knn__attention:pds_cosine:mean:all}}, so most of the distance is still open.
+    value: {unit: upper_bound, metric: pds_cosine, set: all}
+
+  - id: choosing-costs
+    title: Choosing the embedding per fold costs
+    text: >-
+      Letting the inner cross-validation pick the best single embedding in each fold gives
+      {{s1v:best_single:pds_cosine:mean:all}}, below simply always using STRING
+      ({{s1v:single__string_functional:pds_cosine:mean:all}}). The choice is made on the training knockdowns
+      and does not always transfer to the held-out ones.
+    link: s2/choices
+
+  # ---- fusion page ------------------------------------------------------------------------------------
+  - id: heads-matter
+    title: The head matters more than the technique
+    text: >-
+      With a kNN head the five techniques land between
+      {{s1v:fusion_knn__concat,fusion_knn__gcca,fusion_knn__procrustes,fusion_knn__stacking,fusion_knn__attention:pds_cosine:meanrange:all}}
+      (mean of the four lines); with a learned head they drop to
+      {{s1v:fusion_head__concat,fusion_head__gcca,fusion_head__procrustes,fusion_head__stacking,fusion_head__attention:pds_cosine:meanrange:all}}.
+      The spread between the techniques is smaller than the step from one head to the other: how the fused
+      space is read matters more than how it was built.
+
+  - id: mean-trained
+    title: Training on the mean does not help
+    text: >-
+      Concatenation trained on the mean change per knockdown instead of on single cells gives
+      {{s1v:fusion_mean_knn__concat:pds_cosine:mean:all}} with a kNN head against
+      {{s1v:fusion_knn__concat:pds_cosine:mean:all}} trained on cells.

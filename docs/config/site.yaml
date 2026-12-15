@@ -487,6 +487,157 @@ sections:
             source: docs/data/s1/scores.json (checks) from the check logs of the S1 run and the independent re-check of 12 Dec 2026.
           - {type: s1-markdown, src: s1/choices_more.md}
 
+  - id: s2
+    label: S2 · unseen knockdown
+    pages:
+      - id: summary
+        label: Summary
+        summary: "S2 - a new knockdown predicted in a cell line the model already knows (three folds over the knockdowns, three split seeds): the headline numbers, every metric at a glance and the Upper Bound still to reach."
+        blocks:
+          - {type: s1-markdown, data: s2/scores.json, src: s2/summary.md}
+          - type: s1-kpis
+            data: s2/scores.json
+            title: Headline numbers
+            intro: PDS (cosine), mean of the four cell lines. The small bars are the four lines, all on one scale from 0.5 (a guess) to the highest value.
+            items:
+              - {label: Upper Bound (the ceiling), unit: upper_bound, metric: pds_cosine, compare: train_mean}
+              - {label: Attention pooling · kNN, unit: fusion_knn__attention, metric: pds_cosine, compare: train_mean}
+              - {label: STRING, unit: single__string_functional, metric: pds_cosine, compare: train_mean}
+              - {label: HyenaDNA (DNA model), unit: single__hyenadna, metric: pds_cosine, compare: train_mean}
+              - {label: Training average, unit: train_mean, metric: pds_cosine}
+          - type: s1-heatmap
+            data: s2/scores.json
+            id: s2-glance
+            mode: overview
+            title: Every metric at a glance
+            intro: Eight metrics - the six of the S1 tab, plus the two composite scores that need the Upper Bound - for the training average, the control cells, the best single embedding, the best fusion, the embedding chosen per fold, and the Upper Bound.
+            howto: One block per metric; its header says which direction is better and where the metric comes from. Rows are the methods; columns are the four cell lines. The colour compares the rows within each line column (strongest = best of the rows; for the errors, lower is better). The bar on the right is the mean of the four lines; its length is the value itself (PDS from 0.5 = a guess, the other metrics from 0), so for the errors a shorter bar is better. Dashed marks show the training average and the Upper Bound. Hover a cell for mean ± SD, seeds and knockdowns; click it for every detail.
+            source: docs/data/s2/scores.json (build/sources/s2.py) from the benchmark result table; Cell Eval 2 per-knockdown metrics.
+            metrics: [pds_cosine, delta_pearson, delta_mse, pds_l1, delta_mae, de_wilcoxon_overlap, vcc_score, ce2_score]
+            set: all
+            set_toggle: false
+          - {type: s1-findings, data: s2/scores.json, title: Key messages, src: s2_findings.yaml, ids: [embedding-signal, network-leads, fusion-ties, far-from-ceiling, choosing-costs]}
+          - {type: s1-markdown, data: s2/scores.json, src: s2/summary_more.md}
+      - id: setup
+        label: Setup
+        summary: "How S2 is run: three folds over the knockdowns of each line and three split seeds, the head and preprocessing chosen inside every fold, and what each cell line contributes."
+        blocks:
+          - {type: s1-markdown, data: s2/scores.json, src: s2/setup.md}
+          - type: s1-table
+            data: s2/scores.json
+            kind: lines
+            title: The four cell lines
+            howto: "One row per cell line - its knockdowns, its folds, its cells and the cells predictions are scored against. Hover a line for its numbers."
+            source: docs/data/s2/scores.json (splits) from the prepared screens.
+          - type: s1-table
+            data: s2/scores.json
+            kind: models
+            title: The methods
+            howto: Each method in plain words. Hover a row for its description; click it for every metric.
+      - id: embeddings
+        label: Every embedding
+        summary: "All 19 single embeddings in the four cell lines, on any of the eight metrics, with the two controls at the bottom."
+        blocks:
+          - {type: s1-markdown, data: s2/scores.json, src: s2/embeddings.md}
+          - type: s1-heatmap
+            data: s2/scores.json
+            id: s2-embeddings
+            mode: embeddings
+            title: Every embedding
+            howto: Rows are the embeddings, sorted by the mean of the four lines, the controls at the bottom. Values view - one blue from chance to the best value; the difference view compares with the training average. Hover a cell for its numbers; click for every detail.
+            source: docs/data/s2/scores.json (build/sources/s2.py) from the benchmark result table.
+            models: [single]
+            kinds: [single]
+            metric: pds_cosine
+            metric_picker: true
+            set: all
+            set_toggle: false
+            views: [values, train_mean]
+            view: values
+            references: true
+      - id: fusion
+        label: Fusion
+        summary: "The five fusion techniques with each kind of head, and the control runs that remove or add one view - the same tables as for the single embeddings."
+        blocks:
+          - {type: s1-markdown, data: s2/scores.json, src: s2/fusion.md}
+          - type: s1-heatmap
+            data: s2/scores.json
+            id: s2-fusion
+            mode: embeddings
+            title: The five fusion techniques
+            howto: Rows are the techniques, sorted by the mean of the four lines; column groups are the kind of head. A blank cell was not run. Values view - one blue from chance to the best value; the difference view compares with the training average. Hover a cell for its numbers; click for every detail.
+            source: docs/data/s2/scores.json (build/sources/s2.py) from the benchmark result table.
+            models: [fusion_knn, fusion_head, fusion_mean_knn, fusion_mean_head]
+            kinds: [fusion]
+            metric: pds_cosine
+            metric_picker: true
+            set: all
+            set_toggle: false
+            views: [values, train_mean]
+            view: values
+            references: true
+          - {type: s1-findings, data: s2/scores.json, title: What the table shows, src: s2_findings.yaml, ids: [fusion-ties, heads-matter, mean-trained]}
+          - {type: s1-markdown, data: s2/scores.json, src: s2/fusion_more.md}
+          - type: s1-heatmap
+            data: s2/scores.json
+            id: s2-fusion-controls
+            mode: embeddings
+            title: One view removed or added
+            howto: Rows are the view changes, column groups the two fusions they were run on. Values view - one blue from chance to the best value; the difference view compares with the training average. Hover a cell for its numbers; click for every detail.
+            source: docs/data/s2/scores.json (build/sources/s2.py) from the benchmark control runs.
+            models: [ctrl_concat_knn, ctrl_attention_linear]
+            kinds: [ablation]
+            metric: pds_cosine
+            metric_picker: true
+            set: all
+            set_toggle: false
+            views: [values, train_mean]
+            view: values
+            references: true
+      - id: umap
+        label: UMAPs
+        summary: "Every knockdown of a cell line as a point: where each method is right and where it is wrong, and how the three folds are drawn. Search any gene."
+        blocks:
+          - {type: s1-markdown, data: s2/scores.json, src: s2/umap.md}
+          - type: s1-umap
+            id: s2-umap-scored
+            mode: s2-scored
+            data: s2/umap_{line}.json
+            index: s2/scores.json
+            title: Where a method is right and where it is wrong
+            howto: One point per knockdown, laid out by its measured change; the colour is the score that method got on that knockdown. Pick the cell line, the method and the metric. Diamonds are knockdowns the embedding does not cover - the run predicts the training average for them. Switch the method to compare the same points. Search a gene (or click a point) to mark it; click again for its full record.
+            source: docs/data/s2/umap_{line}.json (build/sources/s2_umap.py) - PCA-50 and UMAP (umap-learn) of the measured changes; the scores are the per-knockdown values of docs/data/knockdowns/{line}.json.
+            line: k562
+            method: fusion_attention_knn
+            metric: pds_cosine
+          - type: s1-umap
+            id: s2-umap-folds
+            mode: s2-folds
+            data: s2/umap_{line}.json
+            index: s2/scores.json
+            title: How the three folds are drawn
+            howto: The same map, coloured by the outer fold that held each knockdown out. Switch the split seed to see the folds redrawn; switch a fold off with the chips. The folds are drawn at random over the knockdowns, so each one is spread over the whole map.
+            source: docs/data/s2/umap_{line}.json (build/sources/s2_umap.py) - the fold ids the run recorded per knockdown.
+            line: k562
+          - {type: s1-markdown, data: s2/scores.json, src: s2/umap_more.md}
+      - id: choices
+        label: Settings & checks
+        summary: "Which head, parameter and preprocessing every outer fold chose, and the automatic checks of the run."
+        blocks:
+          - {type: s1-markdown, data: s2/scores.json, src: s2/choices.md}
+          - type: s1-table
+            data: s2/scores.json
+            kind: folds
+            title: What every fold chose
+            howto: One row per method, one column per cell line - the head the outer folds chose and the range of its parameter. Hover a cell for the preprocessing, the fusion setting and the number of fold fits.
+            source: docs/data/s2/scores.json (choices) from the inner energy distances the run recorded.
+            models: [single, fusion_knn, fusion_head, fusion_mean_knn, fusion_mean_head]
+          - type: s1-table
+            data: s2/scores.json
+            kind: verify
+            title: Automatic checks
+            howto: Each row is a count or a check of the run, per cell line. A check compares two records of the same run that were written independently.
+            source: docs/data/s2/scores.json (checks) from the run's manifest, selection tables and inner energy distances.
   - id: alignment
     label: Why it works
     pages:
