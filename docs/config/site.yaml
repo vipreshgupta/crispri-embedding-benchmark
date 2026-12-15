@@ -343,13 +343,23 @@ sections:
           - type: s1-heatmap
             id: s1-glance
             mode: overview
-            title: Every metric at a glance
-            intro: The six metrics - three of Cell Eval 2 and three of the Virtual Cell Challenge - for each method, with its best embedding, in each held-out line.
-            howto: One block per metric; its header says which direction is better and where the metric comes from. Rows are the methods, the cross-line mean under the line; columns are the four held-out lines. The colour compares the rows within each line column (strongest = best of the rows; for the errors, lower is better). The bar on the right is the mean of the four lines; its length is the value itself (PDS from 0.5 = a guess, the other metrics from 0), so for the errors a shorter bar is better. Dashed marks show the training average (grey) and the cross-line mean (gold). Switch the test set above the table. Hover a cell for mean ± SD, seeds and knockdowns; click it for every detail.
+            title: Every metric at a glance · test set “any”
+            intro: The six metrics - three of Cell Eval 2 and three of the Virtual Cell Challenge - for each method, with its best embedding, in each held-out line, on every test knockdown of the line (“any”).
+            howto: One block per metric; its header says which direction is better and where the metric comes from. Rows are the methods, the cross-line mean under the line; columns are the four held-out lines. The colour compares the rows within each line column (strongest = best of the rows; for the errors, lower is better). The bar on the right is the mean of the four lines; its length is the value itself (PDS from 0.5 = a guess, the other metrics from 0), so for the errors a shorter bar is better. Dashed marks show the training average (grey) and the cross-line mean (gold). Hover a cell for mean ± SD, seeds and knockdowns; click it for every detail.
             source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table; Cell Eval 2 per-knockdown metrics.
             metrics: [pds_cosine, delta_pearson, delta_mse, pds_l1, delta_mae, de_wilcoxon_overlap]
             set: any
-            set_toggle: true
+            set_toggle: false
+          - type: s1-heatmap
+            id: s1-glance-all4
+            mode: overview
+            title: Every metric at a glance · test set “all 4”
+            intro: The six metrics - three of Cell Eval 2 and three of the Virtual Cell Challenge - for each method, with its best embedding, in each held-out line, on the 638 knockdowns measured in all four lines (“all 4”). PDS ranks each knockdown only among these.
+            howto: One block per metric; its header says which direction is better and where the metric comes from. Rows are the methods, the cross-line mean under the line; columns are the four held-out lines. The colour compares the rows within each line column (strongest = best of the rows; for the errors, lower is better). The bar on the right is the mean of the four lines; its length is the value itself (PDS from 0.5 = a guess, the other metrics from 0), so for the errors a shorter bar is better. Dashed marks show the training average (grey) and the cross-line mean (gold). Hover a cell for mean ± SD, seeds and knockdowns; click it for every detail.
+            source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table; Cell Eval 2 per-knockdown metrics.
+            metrics: [pds_cosine, delta_pearson, delta_mse, pds_l1, delta_mae, de_wilcoxon_overlap]
+            set: all4
+            set_toggle: false
           - {type: s1-findings, title: Key messages, src: s1_findings.yaml, ids: [cross-line-mean, real-signal, control-expression, no-leak, errors, donors]}
           - {type: s1-markdown, src: s1/summary_more.md}
       - id: setup
@@ -384,14 +394,27 @@ sections:
           - type: s1-heatmap
             id: s1-embeddings
             mode: embeddings
-            title: Every embedding with every model
+            title: Every embedding with every model · test set “any”
             howto: Rows are the embeddings (sorted by the 4-line mean of ridge), the three controls at the bottom; column groups are the four models, each with the four held-out lines and their mean. Values view - one blue from chance (0.5 for the PDS metrics, the background colour) to the best value; the error metrics are coloured from the training average to the best. The difference views compare with the training average or with ridge on the same embedding - blue = better, orange = worse, grey = no change. Hover a cell for its numbers; click for every detail.
             source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table.
             models: [emb, emb_ctx, emb_ctx_int, knn]
             metric: pds_cosine
             metric_picker: true
             set: any
-            set_toggle: true
+            set_toggle: false
+            view: values
+            references: true
+          - type: s1-heatmap
+            id: s1-embeddings-all4
+            mode: embeddings
+            title: Every embedding with every model · test set “all 4”
+            howto: Rows are the embeddings (sorted by the 4-line mean of ridge), the three controls at the bottom; column groups are the four models, each with the four held-out lines and their mean. Values view - one blue from chance (0.5 for the PDS metrics, the background colour) to the best value; the error metrics are coloured from the training average to the best. The difference views compare with the training average or with ridge on the same embedding - blue = better, orange = worse, grey = no change. Hover a cell for its numbers; click for every detail.
+            source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table.
+            models: [emb, emb_ctx, emb_ctx_int, knn]
+            metric: pds_cosine
+            metric_picker: true
+            set: all4
+            set_toggle: false
             view: values
             references: true
           - {type: s1-markdown, src: s1/embeddings_more.md}
