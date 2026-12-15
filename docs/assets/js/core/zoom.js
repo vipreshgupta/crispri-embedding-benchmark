@@ -104,12 +104,14 @@ export function createZoom(ctx) {
 
   // one table is active at a time
   let activeTable = null;
+  let lastPointer = null; // the mouse's last position (viewport), for the check after a scroll
 
   function table(tbl, { cells = 'td', scale = 1.6 } = {}) {
     if (!tbl) return null;
     if (tbl.__zoom) return tbl.__zoom;
     tbl.classList.add('zt');
     let active = null;
+    let via = null; // 'pointer' or 'focus': what showed the enlarged cell
     let marked = [];
 
     const zoomable = (td) => td && tbl.contains(td) && td.matches(cells)
@@ -129,7 +131,8 @@ export function createZoom(ctx) {
       hideChip();
     }
 
-    function activate(td) {
+    function activate(td, how = 'pointer') {
+      via = how;
       if (td === active) return;
       if (activeTable && activeTable !== api) activeTable.clear();
       activeTable = api;
@@ -158,7 +161,7 @@ export function createZoom(ctx) {
     };
     const onFocusIn = (e) => {
       const td = e.target.closest?.(cells);
-      if (zoomable(td) && td.matches(':focus-visible')) activate(td);
+      if (zoomable(td) && td.matches(':focus-visible')) activate(td, 'focus');
     };
     const onFocusOut = (e) => {
       if (!tbl.contains(e.relatedTarget)) clear();
@@ -171,6 +174,27 @@ export function createZoom(ctx) {
     const api = {
       clear,
       owns: (node) => tbl.contains(node),
+      /** After a scroll: the cell left the screen -> clear; shown by the mouse and the mouse is now over
+       *  another cell (or none) -> follow it (or clear), as a browser that sends no hover events while
+       *  scrolling would leave it. Otherwise the enlarged cell follows its cell. */
+      recheck() {
+        if (!active) return;
+        const r = active.getBoundingClientRect();
+        if (!active.isConnected || r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth) {
+          clear();
+          return;
+        }
+        if (via === 'pointer' && lastPointer) {
+          const hit = document.elementFromPoint(lastPointer.x, lastPointer.y);
+          const td = hit && hit.closest ? hit.closest(cells) : null;
+          if (td !== active) {
+            if (zoomable(td)) activate(td);
+            else clear();
+            return;
+          }
+        }
+        placeChip();
+      },
       destroy() {
         clear();
         tbl.removeEventListener('pointerover', onOver);
@@ -510,13 +534,18 @@ export function createZoom(ctx) {
   }
 
   // the enlarged cell follows its cell when the page or a table scrolls
-  window.addEventListener('scroll', () => { if (chipFor) placeChip(); }, { passive: true, capture: true });
+  window.addEventListener('scroll', () => {
+    if (activeTable) activeTable.recheck();
+    else if (chipFor) placeChip();
+  }, { passive: true, capture: true });
   window.addEventListener('resize', () => { if (chipFor) placeChip(); hideLens(); }, { passive: true });
   // An enlarged cell shown by keyboard focus (e.g. focus given back to the cell when its details panel
   // closes) gets no pointerleave if the mouse is elsewhere, and a table redrawn under the pointer gets none
   // either: the first mouse move outside the active table clears it. Leaving the window clears it too.
   document.addEventListener('pointermove', (e) => {
-    if (!activeTable || (e.pointerType && e.pointerType !== 'mouse')) return;
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    lastPointer = { x: e.clientX, y: e.clientY };
+    if (!activeTable) return;
     if (!activeTable.owns(e.target)) activeTable.clear();
   }, { passive: true });
   window.addEventListener('blur', () => { if (activeTable) activeTable.clear(); });
