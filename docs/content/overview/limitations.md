@@ -3,9 +3,10 @@ Every result on this site holds under the conditions below. Read them before quo
 ## What was tested
 
 - **Two settings.** Everything outside the tab "S1 · unseen line" is for **S2**: an unseen knockdown in a
-  cell line whose other knockdowns were seen. **S1** - a knockdown seen in other lines, predicted in an
-  unseen line - has its own tab ([[page:s1/summary|S1 · unseen line]]). An unseen knockdown in an unseen
-  line (S3) is not tested yet ([[page:overview/roadmap|Roadmap]]).
+  cell line whose other knockdowns were seen. Each has its own tab
+  ([[page:s1/summary|S1 · unseen line]], [[page:s2/summary|S2 · unseen knockdown]]); the other tabs show
+  the same S2 runs grouped by question instead of by setting. An unseen knockdown in an unseen line (S3)
+  is not tested yet ([[page:overview/roadmap|Roadmap]]).
 - **Essential genes only.** The screens target essential genes. The 1,093 to 1,290 genes per line used for
   alignment and the UMAPs are not a sample of the whole genome, so the results may not hold for
   non-essential genes.

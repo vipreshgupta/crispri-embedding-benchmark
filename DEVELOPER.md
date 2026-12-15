@@ -39,13 +39,15 @@ python -m http.server 8000 -d docs      # then open http://localhost:8000
 # rebuild the data (embpy environment: embpy, embpy_repro, cell_eval2 installed)
 python build/build_data.py                # every light source (incl. depmap_strength: a few minutes per line)
 python build/build_data.py --only scores knockdowns
-python build/build_data.py --heavy        # also the heavy sources: ceiling and spaces
+python build/build_data.py --heavy        # also the heavy sources: ceiling, spaces, s1_umap, s2_umap
 python build/build_data.py --lines k562   # line-wise sources rebuild K562 and keep the other lines
 python -m build.sources.ceiling [line ...]          # heavy: Cell Eval 2 data ceiling (one line at a time;
                                                     # cached in build/cache/ceiling, read by scores)
 python -m build.sources.spaces [line ...]           # heavy: UMAPs + neighbours (minutes per line)
 python -m build.sources.spaces --names-only [line]  # only (re)name the response groups by GO term
 python -m build.sources.depmap_strength [line ...]  # moderately heavy, one line at a time
+python -m build.sources.s1_umap [part ...]          # heavy: the S1 maps (lines|k562|rpe1|hepg2|jurkat|png)
+python -m build.sources.s2_umap [line ...]          # the S2 maps (~30 s for all four; run after knockdowns)
 # the real response of the alignment sources (scanpy-way delta) comes from build/delta.py,
 # cached in build/cache/delta/<line>.npz (delete a file to recompute that line)
 
@@ -283,6 +285,47 @@ fields:{"<field>": plain-language explanation}}`
 
 ### `index.json` - search index
 `{schema, genes:{"<gene>":["k562",...]}}`
+
+### `s1/scores.json` and `s2/scores.json` - one index per scenario
+
+The `s1-*` blocks (heatmap, table, kpis, findings, markdown, umap) all read one index of this shape, named
+by the block's `data:` key. S1 (unseen cell line) is written by `build/sources/s1.py`, S2 (unseen knockdown)
+by `build/sources/s2.py`, which only reshapes `scores.json`, `settings.json` and `dataset.json` - it
+recomputes nothing.
+```json
+{"schema":1, "scenario":"s2", "lines":[...], "sets":[...], "metrics":[{id,label,source,...}],
+ "models":[{id,label,...}], "embeddings":[{id,label,kind}], "units":[{id,model,embedding,label}],
+ "overview":[unit ids], "references":["train_mean","copy"|"upper_bound"], "compare_model":"emb",
+ "rows":[[unit_index, line_index, set_index, metric_index, mean, sd, n_seeds], ...],
+ "row_fields":["unit","line","set","metric","mean","sd","n_seeds"],
+ "choices":{...}, "grids":{...}, "splits":{...}, "checks":{...}, "method":{...}}
+```
+`scenario` is absent in `s1/scores.json` (the loader defaults to `s1`); `grids` is S1 only.
+A *unit* is one row of a heatmap: `<model>__<embedding>` (S1: `emb__depmap_1178`; S2: `single__string_functional`,
+`fusion_knn__attention`, `ctrl_concat_knn__minus_string_functional`), or a plain id for a baseline or
+reference. `scenario` changes the wording of the blocks; `references` names the rows drawn as dashed marks;
+`compare_model` is the model the "Δ" view subtracts (absent = no such view).
+
+### `s1/umap_lines.json`, `s1/umap_<line>.json`, `s2/umap_<line>.json` - the maps
+
+PCA to 50 components without centring, then UMAP with 15 neighbours by cosine (`build/sources/s1_umap.py:Map`,
+reused by `s2_umap.py`), over measured knockdown changes with the knocked-down genes left out.
+S1 also places each method's predicted changes on the finished map with `UMAP.transform` (the map does not
+move) and recomputes those predictions with the run's own code.
+S2 hides a knockdown, not a line, and its predictions are cells the run does not keep, so its map carries
+what the run recorded per knockdown instead:
+```json
+{"schema":1, "line":"k562", "perts":[...], "x":[...], "y":[...], "size":[RMS per knockdown], "cells":[...],
+ "n_genes_used":1761, "seeds":[0,1,2], "n_folds":3, "folds":[[fold per knockdown] per seed],
+ "same_fold":[[neighbours in the same fold] per seed], "n_neighbours":15,
+ "metrics":[{id,label,digits,higher,chance,source}],
+ "methods":[{unit, run, label, values:{"<metric>":[v per knockdown]},
+             metrics:[{metric,seeds,scored}], fallback:[knockdown indexes]}],
+ "summary":{...}, "method":{...}}
+```
+`perts`, `cells`, every value in `values` and every `fallback` index are **copied** from
+`knockdowns/<line>.json` (which is why the file is written with 5 significant digits, as that one is);
+`tests/check_data.py:check_s2_umap` reads them back from it, so the two can never drift apart.
 
 ---
 

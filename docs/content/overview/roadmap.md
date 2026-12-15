@@ -3,9 +3,10 @@ line** it has not seen. Crossing the two gives four settings (diagram below; hov
 
 ## Done: S2 - unseen knockdown, seen cell line
 
-Everything on this site is for **S2**. The model learns from the other knockdowns of the same cell line
-and predicts a knockdown it has never seen, using only the embedding of the knocked-down gene. This is
-the cleanest test of whether an embedding carries information about a gene's effect.
+The model learns from the other knockdowns of the same cell line and predicts a knockdown it has never
+seen, using only the embedding of the knocked-down gene. This is the cleanest test of whether an embedding
+carries information about a gene's effect, and it is what every tab but "S1 · unseen line" shows - the tab
+[[page:s2/summary|S2 · unseen knockdown]] gathers it in one place.
 
 Done so far for S2:
 

@@ -1,3 +1,21 @@
+## 15 Dec 2026 - new tab: S2, an unseen knockdown in a familiar cell line
+
+- **S2 · unseen knockdown.** The benchmark this site started from, now with its own tab. Each cell line is
+  run on its own: its knockdowns are split into three folds, each fold is predicted by a model trained on
+  the others, and the whole split is repeated with three seeds. The tab has the headline numbers, all eight
+  metrics at a glance, every single embedding, the five fusion techniques with each kind of head and the
+  view controls, and what every fold chose with the checks of the run
+  ([[page:s2/summary|S2 · Summary]]).
+- **S2 UMAPs.** Every knockdown of a line as a point, laid out by its measured change: colour it by the
+  score one method got on that knockdown to see where the method works and where it does not, or by the
+  outer fold that held it out to see how the split is drawn ([[page:s2/umap|S2 · UMAPs]]).
+- **Main result.** The embedding carries real information even when the cell line is familiar, network
+  embeddings lead, and fusing nine embeddings does not beat picking the right one - but everything is still
+  far from Cell Eval 2's Upper Bound.
+- **Ridge on control expression × embedding removed.** The S1 model that multiplied every embedding
+  component by every control-expression component is no longer part of the analysis. Ridge with the control
+  expression and control expression alone are unchanged.
+
 ## 14 Dec 2026 - new tab: S1, a seen knockdown in an unseen cell line
 
 - **S1 · unseen line.** Each of the four lines is held out in turn; ridge (with and without the line's
