@@ -172,7 +172,6 @@ const METHOD_HEX = {
   ctx: '#B08D57',
   emb: '#2A78D6',
   emb_ctx: '#8E7CF0',
-  emb_ctx_int: '#5B45C9',
   knn: '#16A27A',
   copy: '#E0A100',
   copy_line: '#E0A100',

@@ -682,6 +682,8 @@ def check_s1(rep: Report, tidy_csv: Path, s1_dir: Path):
     alphas = pd.read_csv(s1_dir / "energy_vs_mse" / "alphas.csv")
     alphas = alphas[(alphas["selection"] == "energy") & alphas["unit"].str.startswith("emb__")]
     ctx = pd.read_csv(s1_dir / "ctx_2026-12-14" / "ctx_choices.csv")
+    # emb_ctx_int (embedding x control expression) was dropped from the analysis on 15 Dec
+    ctx = ctx[~ctx["unit"].str.startswith("emb_ctx_int")]
     knn = pd.read_csv(s1_dir / "knn_2026-12-13" / "knn_choices.csv")
     knn = knn[knn["selection"] == "energy"]
     for family, table, fields in (("ridge", alphas, ("alpha", "at_grid_edge", "n_fallback")),

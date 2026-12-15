@@ -69,7 +69,7 @@ METRIC_DEFINITION = {
 }
 
 MODEL_LABEL = {"emb": "Ridge", "knn": "kNN", "emb_ctx": "Ridge + control",
-               "emb_ctx_int": "Ridge + control × embedding", "ctx": "Control expression only",
+               "ctx": "Control expression only",
                "train_mean": "Training average", "copy": "Cross-line mean"}
 
 EMB_LABEL = {
@@ -115,15 +115,12 @@ MODEL_INFO = {
     "emb_ctx": ("model",
                 "The embedding plus the line's average control expression (two PCA numbers): adds a shift per line "
                 "that is the same for every knockdown."),
-    "emb_ctx_int": ("model",
-                    "The embedding, the control expression and their products (each embedding feature times each "
-                    "control number), so the effect of the embedding can change with the line."),
     "knn": ("model",
             "The average measured change (over the training lines) of the k training knockdowns nearest to the gene "
             "in the embedding, the knockdown itself excluded. No weights are learned."),
 }
-MODEL_ORDER = ["train_mean", "ctx", "emb", "emb_ctx", "emb_ctx_int", "knn", "copy", "copy_line"]
-OVERVIEW_ORDER = ["train_mean", "ctx", "emb", "emb_ctx", "emb_ctx_int", "knn", "copy"]
+MODEL_ORDER = ["train_mean", "ctx", "emb", "emb_ctx", "knn", "copy", "copy_line"]
+OVERVIEW_ORDER = ["train_mean", "ctx", "emb", "emb_ctx", "knn", "copy"]
 
 SETS = [
     {"id": "any", "label": "Measured in at least one training line", "short": "any",
@@ -202,6 +199,8 @@ def _choices(s1_dir: Path) -> dict:
                           "at_grid_edge": _bool(r["at_grid_edge"]), "n_fallback": int(float(r["n_fallback"]))})
     ctx = []
     for r in _read_csv(s1_dir / "ctx_2026-12-14" / "ctx_choices.csv"):
+        if r["unit"].split("__")[0] not in MODEL_ORDER:  # emb_ctx_int, dropped from the analysis 15 Dec
+            continue
         ev = [float(x) for x in re.findall(r"[-+]?\d*\.?\d+(?:e[-+]?\d+)?", r["context_explained_variance"])]
         ctx.append({"line": r["line"], "unit": r["unit"], "alpha": _float(r["alpha"]),
                     "at_grid_edge": _bool(r["at_grid_edge"]), "n_fallback": int(float(r["n_fallback"])),

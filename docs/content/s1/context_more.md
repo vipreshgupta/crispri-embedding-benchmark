@@ -5,8 +5,8 @@ gene works as a name tag for the knockdown: with a very small λ the ridge can p
 responses of that knockdown. With the control expression the inner cross-validation often chose the
 smallest λ of the grid ({{s1c:edge:ctx}} choices), and the random and shuffled controls rise from
 {{s1v:emb__random_view,emb__shuffled-string_functional:pds_cosine:range}} with plain ridge to
-{{s1v:emb_ctx_int__random_view,emb_ctx_int__shuffled-string_functional:pds_cosine:range}} with
-ridge + control × embedding. Real embeddings get the same help, so their gain should be read against the
+{{s1v:emb_ctx__random_view,emb_ctx__shuffled-string_functional:pds_cosine:range}} with
+ridge + control. Real embeddings get the same help, so their gain should be read against the
 gain of the controls.
 
 ## Control expression alone

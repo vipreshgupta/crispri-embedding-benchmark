@@ -316,6 +316,17 @@ def run_page(page, base: str, sec: str, pid: str, theme: str, shots: bool, nav: 
 _SITE: dict = {}
 
 
+def s1_blocks(section_id: str, page_id: str, block_type: str) -> list[dict]:
+    """The blocks of one page of site.yaml with that type (the test derives its expectations from them)."""
+    for s in _SITE.get("sections", []):
+        if s["id"] != section_id:
+            continue
+        for p in s["pages"]:
+            if p["id"] == page_id:
+                return [b for b in p.get("blocks", []) if isinstance(b, dict) and b.get("type") == block_type]
+    return []
+
+
 def page_cfg_blocks(sec: str, pid: str) -> list[dict]:
     for s in _SITE.get("sections", []):
         if s["id"] == sec:
@@ -492,7 +503,10 @@ def test_s1(page, base: str) -> PageResult:
         n_emb_blocks = page.evaluate(count, ".bm.s1-emb")
         res.check(n_emb_blocks == 2, f"every embedding: {n_emb_blocks} heatmaps, expected 2 (any, all 4)")
         emb_cells = page.evaluate(count, ".bm.s1-emb tr[data-emb] td.bm-v:not(.s1-mean)")
-        res.check(emb_cells == n_emb_blocks * n_emb * 4 * n_lines, f"every embedding: {emb_cells} line cells, expected {n_emb_blocks * n_emb * 4 * n_lines}")
+        # one column group per model of the block (site.yaml), each with the four lines
+        n_models = sum(len(b.get("models", [])) for b in s1_blocks("s1", "embeddings", "s1-heatmap"))
+        want_cells = n_emb * n_models * n_lines
+        res.check(emb_cells == want_cells, f"every embedding: {emb_cells} line cells, expected {want_cells}")
 
         page.goto(f"{base}?n=s1#/s1/umap", wait_until="domcontentloaded")
         wait_ready(page)

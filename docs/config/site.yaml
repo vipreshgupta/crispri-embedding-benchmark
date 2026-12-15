@@ -337,7 +337,6 @@ sections:
               - {label: Cross-line mean, unit: copy, metric: pds_cosine, compare: train_mean}
               - {label: Ridge · DepMap, model: emb, metric: pds_cosine, compare: train_mean}
               - {label: kNN · STRING, model: knn, metric: pds_cosine, compare: train_mean}
-              - {label: Ridge + control × embedding · DepMap, model: emb_ctx_int, metric: pds_cosine, compare: emb__depmap_1178}
               - {label: Random embedding (control) · ridge, unit: emb__random_view, metric: pds_cosine, compare: train_mean}
               - {label: Training average, unit: train_mean, metric: pds_cosine}
           - type: s1-heatmap
@@ -388,7 +387,7 @@ sections:
           - {type: s1-markdown, src: s1/setup_more.md}
       - id: embeddings
         label: Every embedding
-        summary: "All 12 embeddings (DepMap, STRING, HyenaDNA, the random and shuffled controls ...) × ridge, ridge + control, ridge + control × embedding and kNN × the four held-out lines, on any of the six metrics."
+        summary: "All 12 embeddings (DepMap, STRING, HyenaDNA, the random and shuffled controls ...) × ridge, ridge + control and kNN × the four held-out lines, on any of the six metrics."
         blocks:
           - {type: s1-markdown, src: s1/embeddings.md}
           - type: s1-heatmap
@@ -397,7 +396,7 @@ sections:
             title: Every embedding with every model · test set “any”
             howto: Rows are the embeddings (sorted by the 4-line mean of ridge), the three controls at the bottom; column groups are the four models, each with the four held-out lines and their mean. Values view - one blue from chance (0.5 for the PDS metrics, the background colour) to the best value; the error metrics are coloured from the training average to the best. The difference views compare with the training average or with ridge on the same embedding - blue = better, orange = worse, grey = no change. Hover a cell for its numbers; click for every detail.
             source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table.
-            models: [emb, emb_ctx, emb_ctx_int, knn]
+            models: [emb, emb_ctx, knn]
             metric: pds_cosine
             metric_picker: true
             set: any
@@ -410,7 +409,7 @@ sections:
             title: Every embedding with every model · test set “all 4”
             howto: Rows are the embeddings (sorted by the 4-line mean of ridge), the three controls at the bottom; column groups are the four models, each with the four held-out lines and their mean. Values view - one blue from chance (0.5 for the PDS metrics, the background colour) to the best value; the error metrics are coloured from the training average to the best. The difference views compare with the training average or with ridge on the same embedding - blue = better, orange = worse, grey = no change. Hover a cell for its numbers; click for every detail.
             source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table.
-            models: [emb, emb_ctx, emb_ctx_int, knn]
+            models: [emb, emb_ctx, knn]
             metric: pds_cosine
             metric_picker: true
             set: all4
@@ -420,7 +419,7 @@ sections:
           - {type: s1-markdown, src: s1/embeddings_more.md}
       - id: context
         label: Control expression
-        summary: "What the held-out line's own control expression adds to ridge - as a shift (+) or with products (×) - and why the random controls gain too (memorisation)."
+        summary: "What the held-out line's own control expression adds to ridge as a shift per line, and why the random controls gain too (memorisation)."
         blocks:
           - {type: s1-markdown, src: s1/context.md}
           - type: s1-heatmap
@@ -429,14 +428,14 @@ sections:
             title: With and without the control expression
             howto: Starts with the difference to plain ridge on the same embedding (blue = the control expression helps, orange = it hurts, grey = no change). Switch to the values or to the difference to the training average above the table. Hover a cell for its numbers; click for every detail.
             source: docs/data/s1/scores.json (build/sources/s1.py) from the S1 result table.
-            models: [emb, emb_ctx, emb_ctx_int]
+            models: [emb, emb_ctx]
             metric: pds_cosine
             metric_picker: true
             set: any
             set_toggle: true
             view: ridge
             references: false
-          - {type: s1-findings, title: What the table shows, src: s1_findings.yaml, ids: [ctx-plus, ctx-times, ctx-memorisation]}
+          - {type: s1-findings, title: What the table shows, src: s1_findings.yaml, ids: [ctx-plus, ctx-memorisation]}
           - {type: s1-markdown, src: s1/context_more.md}
       - id: umap
         label: UMAPs

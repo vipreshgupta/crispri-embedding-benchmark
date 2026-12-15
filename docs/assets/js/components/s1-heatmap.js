@@ -13,7 +13,7 @@
  *   - type: s1-heatmap
  *     mode: embeddings      every embedding: rows = the real embeddings (sorted by the ridge 4-line mean),
  *                           then the controls; column groups = models × (four lines + their mean)
- *     models: [emb, knn, emb_ctx, emb_ctx_int]
+ *     models: [emb, knn, emb_ctx]
  *     metric: pds_cosine    start metric; metric_picker: true offers the others
  *     set / set_toggle      as above
  *     view: values | train_mean | ridge     values (one blue from chance), or the difference to the training
@@ -314,7 +314,7 @@ function meanTip(ctx, s1, u, set, m, colour) {
 function renderEmbeddings(el, block, ctx, s1) {
   const { ui } = ctx;
   const bs = ctx.blockState;
-  const models = asArray(block.models ?? ['emb', 'knn', 'emb_ctx', 'emb_ctx_int']).filter((id) => s1.model(id));
+  const models = asArray(block.models ?? ['emb', 'knn', 'emb_ctx']).filter((id) => s1.model(id));
   if (!models.length) throw new Error('s1-heatmap: `models` names no S1 model.');
   const views = VIEWS.filter((v) => !block.views || asArray(block.views).includes(v.value));
   if (!bs.metric || !s1.metric(bs.metric)) bs.metric = s1.metric(block.metric) ? block.metric : s1.metrics[0].id;

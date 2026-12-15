@@ -59,12 +59,12 @@ TOLERANCE = 1e-5
 #: the methods of the held-out line's map (the at-a-glance rows): model id -> label (s1_tidy.py words)
 METHOD_LABEL = {
     "train_mean": "Training average", "ctx": "Control expression only", "emb": "Ridge · DepMap",
-    "emb_ctx": "Ridge + control · DepMap", "emb_ctx_int": "Ridge + control × embedding · DepMap",
+    "emb_ctx": "Ridge + control · DepMap",
     "knn": "kNN · STRING", "copy": "Cross-line mean",
 }
 #: light-theme colours of the presentation (the site derives the dark ones)
 METHOD_COLOUR = {"train_mean": "#8C949E", "ctx": "#B08D57", "emb": "#2A78D6", "emb_ctx": "#8E7CF0",
-                 "emb_ctx_int": "#5B45C9", "knn": "#16A27A", "copy": "#E0A100"}
+                 "knn": "#16A27A", "copy": "#E0A100"}
 LINE_COLOUR = ["#2a78d6", "#eb6834", "#1baf7a", "#6250d6"]  # --cat-0..3 of the site (light theme)
 
 
@@ -196,6 +196,8 @@ def validate(d: S1Data, line: str, computed: dict[str, dict]) -> list[dict]:
     smoke = d.root / "units_smoke_ctx" / line
     for folder in sorted(smoke.glob("*/s0")) if smoke.is_dir() else []:
         unit = folder.parent.name
+        if unit.split("__")[0] not in METHOD_LABEL:  # emb_ctx_int, dropped from the analysis 15 Dec
+            continue
         ch = json.loads((folder / "choices.json").read_text(encoding="utf-8"))
         pred = unit_predictions(d, line, unit, alpha=float(ch["alpha"]))
         rec = {"check": f"{unit} vs the smoke unit (its own lambda {ch['alpha']:g})", "line": line, "unit": unit,

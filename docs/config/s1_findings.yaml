@@ -35,7 +35,7 @@ findings:
     title: The line's own control expression adds little
     text: >-
       Giving ridge with DepMap the held-out line's control expression changes PDS (cosine) by
-      {{s1d:emb_ctx__depmap_1178,emb_ctx_int__depmap_1178:emb__depmap_1178:pds_cosine:range}} per line. Only
+      {{s1d:emb_ctx__depmap_1178:emb__depmap_1178:pds_cosine:range}} per line. Only
       Jurkat gains clearly ({{s1v:emb__depmap_1178:pds_cosine:jurkat:any:mean}} →
       {{s1v:emb_ctx__depmap_1178:pds_cosine:jurkat:any:mean}}), and the random controls gain too.
     link: s1/context
@@ -54,8 +54,8 @@ findings:
     text: >-
       The cross-line mean has a higher [[metric:delta_mse|Delta MSE]] than the training average in every line
       ({{s1d:copy:train_mean:delta_mse:perline}}). PDS asks whether a change points in the right direction; the
-      error also counts its size. The lowest errors come from ridge + control × embedding: with DepMap
-      {{s1d:emb_ctx_int__depmap_1178:train_mean:delta_mse:range}} against the training average.
+      error also counts its size. The lowest errors come from ridge + control: with DepMap
+      {{s1d:emb_ctx__depmap_1178:train_mean:delta_mse:range}} against the training average.
     link: s1/embeddings
 
   - id: donors
@@ -78,19 +78,11 @@ findings:
       {{s1d:emb_ctx__*:emb__*:pds_cosine:perline}} against plain ridge - mixed, with the largest loss for DepMap in RPE1
       ({{s1d:emb_ctx__*:emb__*:pds_cosine:worst}}).
 
-  - id: ctx-times
-    title: Ridge + control × embedding - effects that change with the line
-    text: >-
-      With the products of the embedding and the control numbers, the effect of each embedding feature can differ
-      between lines. Averaged over the nine real embeddings, PDS (cosine) changes by
-      {{s1d:emb_ctx_int__*:emb__*:pds_cosine:perline}} against plain ridge: gains in HepG2 and Jurkat, little
-      change in K562 and RPE1.
-
   - id: ctx-memorisation
     title: The controls gain too
     text: >-
       Random vectors and shuffled STRING carry nothing about the gene, yet they rise from
       {{s1v:emb__random_view,emb__shuffled-string_functional:pds_cosine:range}} with plain ridge to
-      {{s1v:emb_ctx_int__random_view,emb_ctx_int__shuffled-string_functional:pds_cosine:range}} with
-      ridge + control × embedding. Part of the gain of the real embeddings may come from the same memorisation
+      {{s1v:emb_ctx__random_view,emb_ctx__shuffled-string_functional:pds_cosine:range}} with
+      ridge + control. Part of the gain of the real embeddings may come from the same memorisation
       (below), not from knowing the line.

@@ -80,7 +80,7 @@ const embRows = (s1) => [...s1.embeddings.filter((e) => !e.control), ...s1.embed
 const BUILD = {
   ridge(wrap, block, ctx, s1) {
     const { el } = ctx.ui;
-    const models = ['emb', 'emb_ctx', 'emb_ctx_int'].filter((m) => s1.model(m));
+    const models = ['emb', 'emb_ctx'].filter((m) => s1.model(m));
     const lines = s1.lines;
     const head = [
       el('tr', { class: 's1t-groups' }, el('th', { class: 's1t-first' }), models.map((m) => el('th', { colspan: String(lines.length), class: 's1t-gstart' },
