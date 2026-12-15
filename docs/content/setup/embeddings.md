@@ -37,7 +37,7 @@ so the result of "ESM2 650M" is the result of whichever variant the training kno
 fold.
 
 The fusions use one fixed variant of each of nine embeddings (ESM2 650M: canonical isoform, mean pooling;
-HyenaDNA: full locus, mean pooling) - see [[page:fusion/methods|Fusion methods]].
+HyenaDNA: full locus, mean pooling) - see [[page:s2/methods|How fusion works]].
 
 ## Genes without an embedding
 

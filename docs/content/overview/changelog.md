@@ -1,4 +1,4 @@
-## 15 Dec 2026 - new tab: S2, an unseen knockdown in a familiar cell line
+## 15 Dec 2026 - one tab for S2: an unseen knockdown in a familiar cell line
 
 - **S2 · unseen knockdown.** The benchmark this site started from, now with its own tab. Each cell line is
   run on its own: its knockdowns are split into three folds, each fold is predicted by a model trained on
@@ -9,6 +9,11 @@
 - **S2 UMAPs.** Every knockdown of a line as a point, laid out by its measured change: colour it by the
   score one method got on that knockdown to see where the method works and where it does not, or by the
   outer fold that held it out to see how the split is drawn ([[page:s2/umap|S2 · UMAPs]]).
+- **The "Single embeddings" and "Fusion" tabs are now part of it.** They showed the same runs as the new
+  tab, so they have been folded into it rather than left beside it: the full matrix, the ranking and the
+  per-knockdown spread sit with the embeddings, and the fusion matrix, the key contrasts, the heads, the
+  attention weights, the control runs and the table of every run sit with the fusion pages. Old links and
+  bookmarks still work - they are redirected to the page the content moved to.
 - **Main result.** The embedding carries real information even when the cell line is familiar, network
   embeddings lead, and fusing nine embeddings does not beat picking the right one - but everything is still
   far from Cell Eval 2's Upper Bound.
@@ -48,7 +53,7 @@
   ([[page:overview/limitations|Limitations]]).
 - **A control without a network.** [[model:fusion_attention_mean_linear]] is now set against ridge on the
   same concatenated embeddings and the same targets ([[model:fusion_concat_mean_ridge]]), fitted exactly, in
-  the texts and in a new key contrast on the [[page:fusion/matrix|Fusion matrix]]: only the difference
+  the texts and in a new key contrast on the [[page:s2/fusion|Fusion runs]]: only the difference
   between the two is the network's own gain. That gain is a lower error ([[metric:delta_mse]] lower in all
   four lines); on identity the network is level with ridge in [[line:k562]], behind it in [[line:rpe1]] and
   [[line:hepg2]] and ahead only in [[line:jurkat]]. Three more key contrasts set Procrustes, CCA and stacking

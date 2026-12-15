@@ -24,7 +24,7 @@ findings:
       exact genes that change ([[metric:de_wilcoxon_overlap]]
       {{v:string_functional:de_wilcoxon_overlap:all}}).
     value: {set: string_functional, metric: pds_cosine, line: all}
-    link: single/matrix
+    link: s2/embeddings
     anchor: single-matrix
 
   - id: best-single-mismatch
@@ -47,7 +47,7 @@ findings:
       chance ({{v:hyenadna:pds_cosine:all}}). Co-expression ([[model:gene2vec]]) and control-cell PCA are as
       weak as the sequence models.
     value: {set: esm2_650m, metric: pds_cosine, line: all}
-    link: single/ranking
+    link: s2/ranking
 
   - id: fusion-small-gain
     title: Fusion lowers the error, not the identity gap
@@ -62,7 +62,7 @@ findings:
       trained the same way on the plain concatenation, with no network, reaches
       {{v:fusion_concat_mean_ridge:pooled_r2:all}}.
     value: {set: fusion_attention_knn, metric: pooled_r2, line: all}
-    link: fusion/matrix
+    link: s2/fusion
     anchor: key-contrasts
 
   - id: head-matters-most
@@ -77,7 +77,7 @@ findings:
       [[line:k562]] and [[line:jurkat]]). Trained on pseudobulks, the same network recovers
       ({{v:fusion_attention_mean_linear:delta_pearson:all}}).
     value: {set: fusion_attention_knn, metric: delta_pearson, line: all}
-    link: fusion/heads
+    link: s2/techniques
 
   - id: depmap-strength
     title: DepMap knows how strong, partly

@@ -19,7 +19,7 @@ A single knockdown's [[metric:pds_cosine]] says as much about the knockdown as a
   what the embedding adds.
 
 That is why the tables show the **paired gain over Train Mean** and not the raw score. The same caution
-applies to the [[page:single/distributions|per-knockdown spread]] and the
+applies to the [[page:s2/ranking|per-knockdown spread]] and the
 [[page:genes/explorer|gene explorer]]: a high value there is not, on its own, a sign that the embedding
 "knows" that gene.
 

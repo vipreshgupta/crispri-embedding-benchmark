@@ -34,7 +34,7 @@ its weight.
 **Attention pooling**: a network with one small encoder per embedding is trained on the training knockdowns'
 mean shifts in the fold's 50-dimensional PCA space of cells (each cell minus a control cell of the same batch,
 averaged per knockdown) and combines the encoded embeddings by a weighted sum with weights that depend on the
-gene ([[page:fusion/attention|details]]). Its control without a network is concatenation with the
+gene ([[page:s2/methods|details]]). Its control without a network is concatenation with the
 mean-trained ridge head ([[model:fusion_concat_mean_ridge]]): the same embeddings and the same pseudobulk
 targets as the mean-trained network, fitted exactly.
 

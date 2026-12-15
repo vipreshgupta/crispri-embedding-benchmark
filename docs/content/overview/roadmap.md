@@ -11,9 +11,9 @@ carries information about a gene's effect, and it is what every tab but "S1 · u
 Done so far for S2:
 
 - 20 single embeddings with kNN and ridge heads, settings chosen in nested cross-validation
-  ([[page:single/matrix|results]]);
+  ([[page:s2/embeddings|results]]);
 - 13 fusion runs combining nine embeddings in five ways (concatenation, CCA, Procrustes, stacking and
-  attention pooling), plus control runs ([[page:fusion/matrix|results]]);
+  attention pooling), plus control runs ([[page:s2/fusion|results]]);
 - the alignment of nine embeddings and three fused spaces with the real responses, and how alignment
   relates to the prediction results ([[page:alignment/vs-prediction|results]]);
 - results by response strength and response group ([[page:genes/groups|Predictable knockdowns]]).

@@ -1,4 +1,4 @@
-**S2 asks the other half of the question from [S1](#/s1/summary).** The cell line is one the model has already
+**S2 asks the other half of the question from [[page:s1/summary|S1]].** The cell line is one the model has already
 seen: it was trained on other knockdowns of that very line. What is new is the **knockdown**. Every knockdown
 of a line is predicted while it is held out, in a {{s1n:folds}}-fold cross-validation over the knockdowns, so
 each one is scored by a model that never saw it.

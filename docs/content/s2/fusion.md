@@ -1,11 +1,4 @@
-Fusion puts several embeddings together instead of choosing one. The rows are the five techniques, the column
-groups the kind of head that reads the fused space:
-
-* **kNN head** — the prediction is the mean measured change of the nearest training knockdowns in the fused
-  space.
-* **Ridge / linear head** — a head is fitted on the fused space (ridge for the four fixed techniques, the
-  network's own linear head for attention pooling).
-* **Mean-trained** — the same head, but fitted on the mean change per knockdown instead of on single cells.
-  Only concatenation and attention pooling were run this way.
-
-A blank cell is a combination that was not run.
+Every fusion run - nine embeddings combined in one of five ways (concatenation, CCA, Procrustes, stacking and attention
+pooling), with a kNN, ridge, linear or mean-trained head - in every cell line, next to [[model:string_functional]] alone, [[model:best_single]],
+[[model:train_mean]] and the [[model:upper_bound]]. The STRING row is the bar to clear: a fusion is only
+worth its cost if it beats the best embedding it contains. Main messages below the matrix.

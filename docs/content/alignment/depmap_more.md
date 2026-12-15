@@ -24,7 +24,7 @@ strongly does this knockdown change the cells". DepMap captures much of that.
 
 **So**: DepMap's global alignment is partly response strength - real information about a knockdown, but
 not the information that tells knockdowns apart, which is what the kNN head and the identity metrics need
-(compare its results in the [[page:single/matrix|benchmark]]). What else drives its global lead is open.
+(compare its results in the [[page:s2/embeddings|benchmark]]). What else drives its global lead is open.
 
 ## How to read the chart
 

@@ -35,7 +35,7 @@ stays right after a rebuild:
 | `{{g:string_functional:pds_cosine:all}}` | how far the model gets from Train Mean (0%) to the Upper Bound (100%) |
 | `[[model:string_functional]]`, `[[metric:pds_cosine]]` | a model or metric name with hover and details |
 | `[[line:rpe1]]`, `[[gene:SUPT5H@k562]]` | a cell line; a gene in a cell line |
-| `[[page:fusion/heads\|Heads matter most]]` | a link to another page |
+| `[[page:s2/techniques\|Techniques & heads]]` | a link to another page |
 | `$1 - r/(N-1)$` | a formula |
 
 The ids are those in `models.yaml` and `metrics.yaml`; cell lines are `k562`, `rpe1`, `hepg2`, `jurkat`

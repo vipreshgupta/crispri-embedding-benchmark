@@ -1,10 +1,11 @@
 ## Finding your way
 
 - **Tabs** along the top are the sections: **Start here** (summary, limitations, this guide, roadmap),
-  **Setup** (task, metrics, baselines, embeddings, data, splits, heads), **Single embeddings**,
-  **Fusion**, **Why it works** (alignment of the embeddings with the real responses), **Explore** (gene
-  explorer, UMAP explorer, predictable knockdowns, model comparison) and **Reference** (glossary, full
-  methods, data sources, what's new).
+  **Setup** (task, metrics, baselines, embeddings, data, splits, heads), **S1 · unseen line** and
+  **S2 · unseen knockdown** (the two tasks, each with its own results, maps and settings), **Why it
+  works** (alignment of the embeddings with the real responses), **Explore** (gene explorer, UMAP
+  explorer, predictable knockdowns, model comparison) and **Reference** (glossary, full methods, data
+  sources, what's new).
 - **Sub-pages** of the current section are listed on the left. Hover a page name for a one-line summary.
 - **Search** with <kbd>Ctrl</kbd> + <kbd>K</kbd> (or the search box in the top bar) finds pages, models,
   metrics and genes.
@@ -61,8 +62,8 @@ of each page leads to the next one:
 1. [[page:overview/summary|Summary]] - the answer and the key findings.
 2. [[page:setup/task|Task & pipeline]] and [[page:setup/metrics|Metrics]] - what is predicted and how it is
    scored.
-3. [[page:single/matrix|Single-embedding matrix]] - the results for the 20 embeddings.
-4. [[page:fusion/matrix|Fusion matrix]] - the results for every fusion.
+3. [[page:s2/embeddings|Every embedding]] - the results for the 20 embeddings.
+4. [[page:s2/fusion|Fusion runs]] - the results for every fusion.
 5. [[page:alignment/overview|What alignment shows]] and [[page:alignment/vs-prediction|Alignment vs prediction]] -
    why some embeddings work better than others.
 

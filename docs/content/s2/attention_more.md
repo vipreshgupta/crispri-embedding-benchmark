@@ -39,7 +39,7 @@ settings chosen by the inner cross-validation.
   ([[model:fusion_concat_mean_ridge]]) - reaches {{v:fusion_concat_mean_ridge:pooled_r2:all}}, so only
   the difference between the two is the network's own gain. That gain is a lower error: the network's
   [[metric:delta_mse]] is lower in all four lines (key contrasts on the
-  [[page:fusion/matrix|Fusion matrix]]). On identity it is level with the ridge control in [[line:k562]],
+  [[page:s2/fusion|Fusion runs]]). On identity it is level with the ridge control in [[line:k562]],
   behind it in [[line:rpe1]] and [[line:hepg2]] and ahead only in [[line:jurkat]]. Of this network's
   heads, only the kNN head reaches STRING-level identity. Why these heads stop there is not yet tested.
 
@@ -53,6 +53,6 @@ details.
 
 - A weight shows how much an embedding enters the fused vector, not how useful it is - an embedding can
   receive weight and still add mostly noise. The leave-one-out runs on the
-  [[page:fusion/controls|Control runs]] page measure usefulness directly.
+  [[page:s2/controls|Control runs]] page measure usefulness directly.
 - The weights are averages over genes and folds; a single gene's weights can differ.
 - DE metrics of the fusion runs exist for seed 0 only.

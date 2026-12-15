@@ -556,7 +556,7 @@ models:
     reaches STRING's level ([[metric:pds_cosine]] {{v:fusion_attention_knn:pds_cosine:all}} vs
     {{v:string_functional:pds_cosine:all}}; Procrustes and CCA with the kNN head are just below, and ahead of it
     in [[line:rpe1]]), and it lowers the error compared with STRING alone in every line
-    ([[metric:pooled_r2]] {{v:fusion_attention_knn:pooled_r2:all}}). See [[page:fusion/attention|Attention pooling]].
+    ([[metric:pooled_r2]] {{v:fusion_attention_knn:pooled_r2:all}}). See [[page:s2/methods|Attention pooling]].
   results:
     fusion_run: fusion__attention__knn
 - id: fusion_attention_linear
@@ -586,7 +586,7 @@ models:
     the cell-trained shift (one PCA-50 shift per knockdown, the same per-gene factor for every emitted control cell)
     loses the pattern; trained on pseudobulk log-ratios ([[model:fusion_attention_mean_linear]]) the same network
     recovers the pattern and gives the lowest error on the site, but not identity. See
-    [[page:fusion/attention|Attention pooling]].
+    [[page:s2/methods|Attention pooling]].
   results:
     fusion_run: fusion__attention__linear
 - id: fusion_attention_mean_linear
@@ -604,7 +604,7 @@ models:
     choice of settings) instead of on the cell-level PCA-50 shift. It has the lowest error on the
     site ([[metric:pooled_r2]] {{v:fusion_attention_mean_linear:pooled_r2:all}}) and recovers the pattern
     ([[metric:delta_pearson]] {{v:fusion_attention_mean_linear:delta_pearson:all}}), but not identity
-    ({{v:fusion_attention_mean_linear:pds_cosine:all}}, below STRING alone). See [[page:fusion/heads|Heads matter most]].
+    ({{v:fusion_attention_mean_linear:pds_cosine:all}}, below STRING alone). See [[page:s2/techniques|Techniques & heads]].
   results:
     fusion_run: fusion__attention__mean_linear
   flags:

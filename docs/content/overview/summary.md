@@ -27,7 +27,7 @@
 >   embeddings predict its effect in an unseen line above chance, but copying its measured change from the
 >   other lines - the cross-line mean - is clearly better. See [[page:s1/summary|S1 · unseen line]].
 >
-> → [[page:single/matrix|Results]] · [[page:overview/guide|How to read this site]] ·
+> → [[page:s2/embeddings|Results]] · [[page:overview/guide|How to read this site]] ·
 > [[page:overview/limitations|Limitations]]
 
 ## Start here
@@ -36,8 +36,8 @@
    key findings.
 2. **[[page:setup/task|Task & pipeline]] and [[page:setup/metrics|Metrics]]** (5 min) - what is
    predicted, from what, and how it is scored.
-3. **[[page:single/matrix|Single-embedding matrix]]** (5 min) - all 20 embeddings in four cell lines.
-4. **[[page:fusion/matrix|Fusion matrix]]** (5 min) - five ways of combining nine embeddings.
+3. **[[page:s2/embeddings|Every embedding]]** (5 min) - all 20 embeddings in four cell lines.
+4. **[[page:s2/fusion|Fusion runs]]** (5 min) - five ways of combining nine embeddings.
 5. **[[page:alignment/overview|What alignment shows]] and
    [[page:alignment/vs-prediction|Alignment vs prediction]]** (5 min) - why some embeddings work better
    than others.

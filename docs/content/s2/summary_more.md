@@ -16,13 +16,19 @@ have, which is why the S1 tab shows six metrics and this one eight.
 ## Where to go next
 
 - [[page:s2/setup|Setup]] - the folds, the methods, the cell lines and what each fold chooses for itself.
-- [[page:s2/embeddings|Every embedding]] - every single embedding and both controls, on any of the eight metrics.
-- [[page:s2/fusion|Fusion]] - the five fusion techniques with each kind of head, and the view controls.
+- [[page:s2/embeddings|Every embedding]] - the full matrix of all 20, then one metric at a time with both
+  controls; [[page:s2/ranking|Ranking & spread]] ranks them and opens up the knockdowns behind each mean.
+- [[page:s2/fusion|Fusion runs]] - every fusion against STRING alone, with the paired key contrasts;
+  [[page:s2/techniques|Techniques & heads]] arranges the same runs by technique and head, and
+  [[page:s2/methods|How fusion works]] explains where each one combines the embeddings.
+- [[page:s2/controls|Control runs]] - one view removed or added, so you can see what each embedding adds.
+- [[page:s2/vcc|VCC & Cell Eval 2 scores]] - the challenge metrics and the two combined scores.
 - [[page:s2/umap|UMAPs]] - where each method is right and where it is wrong, and how the folds are drawn.
-- [[page:s2/choices|Settings & checks]] - the head and parameter every fold chose, and the run's own checks.
+- [[page:s2/choices|Settings & checks]] - the head and parameter every fold chose, and the run's own checks;
+  [[page:s2/all-runs|All runs]] is the whole table, sortable.
 
 ## What S2 does not answer
 
 A model can do well here by learning the line and leaning on knockdowns that are similar to the ones it
-trained on in that same line. It says nothing about a **new cell line** — that is [S1](#/s1/summary) — and
+trained on in that same line. It says nothing about a **new cell line** — that is [[page:s1/summary|S1]] — and
 nothing about a knockdown that no line has measured.

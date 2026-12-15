@@ -37,7 +37,7 @@ changes. Then compare across techniques with the same head.
   error on the site ([[model:fusion_attention_mean_linear]], pooled R²
   {{v:fusion_attention_mean_linear:pooled_r2:all}}), but not identity. Of these heads, only kNN reaches
   STRING-level identity, perhaps because it returns real cells of the most similar training knockdowns.
-  This has not been tested directly. More on [[page:fusion/attention|Attention pooling]].
+  This has not been tested directly. More on [[page:s2/methods|Attention pooling]].
 
 ## The heads
 

@@ -1,7 +1,4 @@
-Each row is one embedding, each column group one cell line and the mean of the four. The head (kNN or ridge),
-its parameter and the preprocessing are **chosen inside every fold**, so a row is "this embedding, used as well
-as the inner cross-validation could".
-
-The two control rows at the bottom — a random vector per gene, and the line's own control cells put through
-the same PCA — carry no information about which gene was knocked down, so they should sit at a guess. Read
-every real embedding against them, not against zero.
+Every single embedding in every cell line on the four main metrics - identity ([[metric:pds_cosine]]),
+pattern ([[metric:delta_pearson]]), error ([[metric:pooled_r2]]) and significant genes
+([[metric:de_wilcoxon_overlap]]) - next to [[model:train_mean]], [[model:best_single]] and the
+[[model:upper_bound]]. The main messages and caveats follow below the matrix.

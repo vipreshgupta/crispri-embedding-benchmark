@@ -136,7 +136,7 @@ clickable for their full definitions.
 
 - **Attention pooling** - a learned fusion that gives each embedding a weight per gene (a softmax over
   learned scores) and sums the weighted embeddings. Weighting only: the embeddings do not exchange
-  information. See [[page:fusion/attention|Attention pooling]].
+  information. See [[page:s2/methods|Attention pooling]].
 - **CCA, GCCA** - canonical correlation analysis finds directions in two spaces that are as correlated as
   possible; generalised CCA (MAXVAR) does this for many spaces at once.
 - **Concatenation** - placing the embeddings side by side into one long vector (early fusion).

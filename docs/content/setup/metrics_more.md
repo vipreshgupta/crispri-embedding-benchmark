@@ -60,7 +60,7 @@ and a perfect prediction = 1, values below 0 set to 0, then averaged. Its values
 own scores, which used the older cell-eval conventions. [[metric:ce2_score]] does the same
 with Cell Eval 2's newer set of six metrics, but five of them are not cut at 0 (LFC nMAE stops at −6) and
 the normalised error is kept between 0 and 1. Both are computed with Cell Eval 2's own scoring functions
-against Train Mean of the same line and seed. More on the [[page:single/vcc|VCC & Cell Eval 2 scores]]
+against Train Mean of the same line and seed. More on the [[page:s2/vcc|VCC & Cell Eval 2 scores]]
 page.
 
 ## Reading them together

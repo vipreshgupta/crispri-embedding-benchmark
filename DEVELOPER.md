@@ -136,11 +136,11 @@ aliases:                    # old address -> new address of pages that moved; ol
 details:                    # optional: headline metrics of the model details view
   main_metrics: [pds_cosine, delta_pearson, pooled_r2, de_wilcoxon_overlap, vcc_score]
 sections:
-  - id: single
-    label: Single embeddings
+  - id: s2
+    label: S2 · unseen knockdown
     pages:
-      - id: matrix
-        label: Benchmark matrix
+      - id: embeddings
+        label: Every embedding
         summary: one line shown in the sidebar tooltip and page header
         hidden: false       # true: reachable by link and search, but not in the page list or the pager
         blocks:
@@ -157,7 +157,7 @@ tables, KPIs) get "Hover for numbers · click for details" by default, `hint: fa
 
 Page layout rule (UX review 2026-12): a page starts with a short markdown lead (2–3 lines), then the main
 chart (its "How to read this" goes in the block's `howto:`), then a second markdown block with the rest of
-the text, `src: <same path>_more.md` (e.g. `single/matrix_more.md`). A missing file shows "Text coming soon".
+the text, `src: <same path>_more.md` (e.g. `s2/embeddings_more.md`). A missing file shows "Text coming soon".
 When a markdown block comes before the first titled chart, the page header shows a "Skip to the chart" link.
 The home page has no breadcrumbs and shows the data build date (manifest.json `built`) under the subtitle.
 Each component documents its own options at the top of its file. `benchmark-matrix`: `sets`, `references`,
