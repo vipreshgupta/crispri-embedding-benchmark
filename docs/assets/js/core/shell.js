@@ -180,6 +180,19 @@ export function createShell(ctx, { onSearch } = {}) {
     setHeaderHeight();
   }
 
+  // The tab row scrolls sideways when it does not fit. Mark it so the CSS can fade its ends,
+  // otherwise a hidden tab (Reference, on a narrow laptop) looks like a tab that does not exist.
+  function markTabOverflow() {
+    const over = tabs.scrollWidth > tabs.clientWidth + 1;
+    tabs.classList.toggle('is-overflowing', over);
+    tabs.classList.toggle('at-start', tabs.scrollLeft <= 1);
+    tabs.classList.toggle('at-end', !over || tabs.scrollLeft + tabs.clientWidth >= tabs.scrollWidth - 1);
+  }
+  tabs.addEventListener('scroll', markTabOverflow, { passive: true });
+  window.addEventListener('resize', markTabOverflow);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(markTabOverflow).observe(tabs);
+  markTabOverflow();
+
   // ---- current route ---------------------------------------------------------------------------------
   function setRoute(section, page, toc = []) {
     for (const tab of tabs.children) {

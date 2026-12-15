@@ -348,6 +348,21 @@ kbd {
 }
 .tabs::-webkit-scrollbar { display: none; }
 
+/* When the row does not fit, fade the end it can still scroll towards, so a hidden tab reads as
+   "there is more" rather than as a tab the site does not have. Classes set in core/shell.js. */
+.tabs.is-overflowing:not(.at-end) {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+}
+.tabs.is-overflowing:not(.at-start):not(.at-end) {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+}
+.tabs.is-overflowing:not(.at-start).at-end {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 26px);
+  mask-image: linear-gradient(to right, transparent 0, #000 26px);
+}
+
 .tab {
   padding: 7px 12px;
   border-radius: 8px;
@@ -1734,14 +1749,25 @@ button.ui-legend-item:hover { background: var(--surface-2); color: var(--text); 
 .menu-item small { color: var(--muted); font-size: 12px; }
 
 /* 8. Responsive ----------------------------------------------------------------------------- */
-@media (max-width: 1279px) {
+/* The tab row needs ~757px. Below 1440px the space left beside the logo and the search box is
+   narrower than that, so the last tabs were silently cut off (the row scrolls, but its scrollbar
+   is hidden). Give the row the space back before it overflows, and keep a visible fade if it still does. */
+@media (max-width: 1439px) {
   :root { --sidebar-w: 232px; --gutter: 30px; }
   .search-trigger { width: clamp(120px, 16vw, 230px); }
+  .tabs { gap: 1px; }
+  .tab { padding: 7px 9px; }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1319px) {
   .search-trigger { width: auto; }
   .search-trigger .label { display: none; }
+}
+
+/* Between 900px (where the tab row gives way to the menu button) and 1280px the row still does not
+   fit beside the full site title. The logo mark stays, and keeps linking home. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .brand-title { display: none; }
 }
 
 @media (max-width: 999px) {
