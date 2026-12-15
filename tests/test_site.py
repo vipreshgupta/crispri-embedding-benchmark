@@ -528,6 +528,136 @@ def test_s1(page, base: str) -> PageResult:
     return res
 
 
+def test_s2(page, base: str) -> PageResult:
+    """The S2 tab: cell counts of the three heatmaps, a number of each against s2/scores.json, the metric
+    picker, the per-fold table, and no console errors on the way."""
+    res = PageResult("S2 tab", "light")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    errors: list[str] = []
+
+    def on_console(msg):
+        if msg.type == "error" and not any(k in msg.text.lower() for k in IGNORED_CONSOLE):
+            errors.append(msg.text[:200])
+
+    page.on("console", on_console)
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {str(e)[:200]}"))
+    raw = json.loads((DOCS / "data" / "s2" / "scores.json").read_text(encoding="utf-8"))
+    lines, metrics = raw["lines"], [m["id"] for m in raw["metrics"]]
+    units = [u["id"] for u in raw["units"]]
+    count = "(sel) => document.querySelectorAll(sel).length"
+
+    def value(unit: str, line: str, metric: str):
+        return next((r[4] for r in raw["rows"] if r[0] == units.index(unit) and r[1] == lines.index(line)
+                     and r[3] == metrics.index(metric)), None)
+
+    try:
+        # summary: one block per metric, the rows of `overview`
+        page.goto(f"{base}?n=s2#/s2/summary", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_selector(".bm.s1")
+        shown = [b for b in s1_blocks("s2", "summary", "s1-heatmap")][0]
+        n_over, n_met = len(raw["overview"]), len(shown.get("metrics", metrics))
+        cells = page.evaluate(count, ".bm.s1 td.bm-v[data-kind='line']")
+        res.check(cells == n_over * n_met * len(lines), f"at a glance: {cells} line cells, expected {n_over * n_met * len(lines)}")
+        want = value("train_mean", "k562", "pds_cosine")
+        got = page.evaluate("() => document.querySelector(\"tbody.bm-block tr[data-unit='train_mean'] td.bm-v[data-zc='k562']\")?.innerText.trim()")
+        res.check(got == f"{want:.3f}", f"at a glance: training average K562 PDS shows {got!r}, s2/scores.json has {want:.3f}")
+
+        # every embedding: rows x the lines, and the metric picker swaps the numbers
+        page.goto(f"{base}?n=s2#/s2/embeddings", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_selector(".bm.s1-emb")
+        n_emb = len([e for e in raw["embeddings"] if e["kind"] == "single"])
+        emb_cells = page.evaluate(count, ".bm.s1-emb tr[data-emb] td.bm-v:not(.s1-mean)")
+        res.check(emb_cells == n_emb * len(lines), f"every embedding: {emb_cells} line cells, expected {n_emb * len(lines)}")
+        cell = "() => document.querySelector(\"tr[data-emb='string_functional'] td.bm-v[data-zc='single-k562']\")?.innerText.trim()"
+        before = page.evaluate(cell)
+        res.check(before == f"{value('single__string_functional', 'k562', 'pds_cosine'):.3f}",
+                  f"every embedding: STRING K562 PDS shows {before!r}")
+        # the picker is a styled ui.select: its native <select> is covered, and its option values are
+        # indexes, so choose the option by its label and let the component react to the change event
+        label = next(m["label"] for m in raw["metrics"] if m["id"] == "delta_pearson")
+        picked = page.evaluate("""(label) => {
+          const sel = document.querySelector('.block:has(.bm.s1-emb) select.ui-select');
+          const opt = [...sel.options].find((o) => o.textContent.trim().startsWith(label));
+          if (!opt) return false;
+          sel.selectedIndex = opt.index;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        }""", label)
+        res.check(picked, f"metric picker: no option labelled {label!r}")
+        page.wait_for_timeout(300)
+        after = page.evaluate(cell)
+        want_dp = value("single__string_functional", "k562", "delta_pearson")
+        res.check(after == f"{want_dp:.3f}", f"metric picker: STRING K562 Delta Pearson shows {after!r}, expected {want_dp:.3f}")
+
+        # fusion: one column group per head, a blank cell where the run does not exist
+        page.goto(f"{base}?n=s2#/s2/fusion", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_selector(".bm.s1-emb")
+        heads = s1_blocks("s2", "fusion", "s1-heatmap")[0]["models"]
+        n_tech = len([e for e in raw["embeddings"] if e["kind"] == "fusion"])
+        fcells = page.evaluate("([sel, k]) => document.querySelectorAll(sel)[k].querySelectorAll(\"tr[data-emb] td.bm-v:not(.s1-mean)\").length", [".bm.s1-emb", 0])
+        res.check(fcells == n_tech * len(heads) * len(lines),
+                  f"fusion: {fcells} line cells, expected {n_tech * len(heads) * len(lines)}")
+        got = page.evaluate("() => document.querySelectorAll('.bm.s1-emb')[0].querySelector(\"tr[data-emb='attention'] td.bm-v[data-zc='fusion_knn-k562']\")?.innerText.trim()")
+        res.check(got == f"{value('fusion_knn__attention', 'k562', 'pds_cosine'):.3f}",
+                  f"fusion: attention · kNN K562 PDS shows {got!r}")
+
+        # UMAPs: every knockdown of the line is on the map; the method and metric pickers split the points
+        # into scored / not covered by the embedding / not scored, and the fold map into the three folds
+        page.goto(f"{base}?n=s2#/s2/umap", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_selector(".s1u-plot")
+        page.wait_for_timeout(600)
+        umap = json.loads((DOCS / "data" / "s2" / "umap_k562.json").read_text(encoding="utf-8"))
+        points = """(id) => {
+          const p = document.getElementById(id).querySelector('.s1u-plot');
+          return (p.data || []).filter((t) => t.type === 'scattergl').map((t) => (t.x || []).length);
+        }"""
+        got = page.evaluate(points, "s2-umap-scored")
+        res.check(sum(got) == len(umap["perts"]),
+                  f"S2 UMAP: {sum(got)} points on the scored map, expected {len(umap['perts'])}")
+        # STRING does not cover every gene, and the DE metric is not scored for every knockdown
+        picked = page.evaluate("""([block, labels]) => {
+          const sels = [...document.getElementById(block).querySelectorAll('select.ui-select')];
+          return sels.length === labels.length && labels.every((label, i) => {
+            const opt = [...sels[i].options].find((o) => o.textContent.trim().startsWith(label));
+            if (!opt) return false;
+            sels[i].selectedIndex = opt.index;
+            sels[i].dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+          });
+        }""", ["s2-umap-scored", ["STRING", "DE overlap"]])
+        res.check(picked, "S2 UMAP: no STRING / DE overlap option on the scored map")
+        page.wait_for_timeout(400)
+        m = next(x for x in umap["methods"] if x["run"] == "string_functional")
+        vals = m["values"]["de_wilcoxon_overlap"]
+        fb = set(m["fallback"])
+        want = [n for n in (len([i for i, v in enumerate(vals) if v is not None and i not in fb]),
+                            len([i for i, v in enumerate(vals) if v is not None and i in fb]),
+                            len([i for i, v in enumerate(vals) if v is None])) if n]  # empty groups: no trace
+        res.check(page.evaluate(points, "s2-umap-scored") == want,
+                  f"S2 UMAP: STRING / DE overlap splits {page.evaluate(points, 's2-umap-scored')}, expected {want}")
+        folds = umap["folds"][0]
+        want_folds = [folds.count(f) for f in range(umap["n_folds"])]
+        res.check(page.evaluate(points, "s2-umap-folds") == want_folds,
+                  f"S2 UMAP: fold map has {page.evaluate(points, 's2-umap-folds')} points per fold, expected {want_folds}")
+
+        # settings: one row per method with a choice, one column per line
+        page.goto(f"{base}?n=s2#/s2/choices", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_selector(".s1t")
+        rows = page.evaluate("() => document.querySelectorAll('.s1t')[0].querySelectorAll('tbody tr').length")
+        want_rows = len({c["unit"] for c in raw["choices"]["folds"]
+                         if any(c["unit"].startswith(m) for m in ("single__", "fusion_"))})
+        res.check(rows == want_rows, f"what every fold chose: {rows} rows, expected {want_rows}")
+        res.check(not errors, f"console errors on the S2 pages: {errors[:3]}")
+    finally:
+        page.remove_listener("console", on_console)
+    return res
+
+
 # ------------------------------------------------------------------------------------------ main
 
 def main() -> int:
@@ -627,6 +757,16 @@ def main() -> int:
                     results.append(s1r)
                     print(f"  {'ok  ' if not s1r.failures else 'FAIL'} S1 tab (cell counts, test-set switch, UMAPs, gene search)"
                           + ("" if not s1r.failures else "  <- " + "; ".join(s1r.failures[:3])), flush=True)
+                if theme == themes[0] and (not args.only or any(o == "s2" or o.startswith("s2/") for o in args.only)):
+                    try:
+                        s2r = test_s2(page, base)
+                    except Exception as exc:
+                        s2r = PageResult("S2 tab", theme)
+                        s2r.check(False, f"S2 test crashed: {type(exc).__name__}: {str(exc)[:200]}")
+                    s2r.seconds = 0
+                    results.append(s2r)
+                    print(f"  {'ok  ' if not s2r.failures else 'FAIL'} S2 tab (cell counts, metric picker, fusion heads, fold table)"
+                          + ("" if not s2r.failures else "  <- " + "; ".join(s2r.failures[:3])), flush=True)
                 context.close()
         finally:
             browser.close()

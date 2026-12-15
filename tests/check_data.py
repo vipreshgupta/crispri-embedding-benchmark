@@ -734,7 +734,194 @@ def check_s1(rep: Report, tidy_csv: Path, s1_dir: Path):
         print(f"check_data: {script.name} not found next to the S1 table - S1 labels skipped")
 
 
+# ------------------------------------------------------------------------------------------ S2
+
+def check_s2(rep: Report):
+    """docs/data/s2/scores.json against the files it is a reshape of.
+
+    The S2 tab is a second view of ``docs/data/scores.json``: every cell of it must be the mean over the
+    split seeds of exactly one benchmark run. Here the run of each unit is worked out from the unit's own
+    id, not from build/sources/s2.py, so a wrong mapping there shows up as a mismatch; the run sets are
+    also checked to be disjoint and to cover the table, so no run can be silently dropped or counted twice.
+    """
+    import statistics
+
+    import yaml
+
+    site = load("s2/scores.json")
+    src = load("scores.json")
+    settings = load("settings.json")
+    dataset = load("dataset.json")
+    reg = {m["id"]: m for m in yaml.safe_load((DOCS / "config" / "models.yaml").read_text(encoding="utf-8"))["models"]}
+
+    # ---- which benchmark run each unit of the tab is ------------------------------------------------
+    runs = set(src["sets"])
+    # the suffix of a fusion run name -> the head column it is shown in
+    HEAD = {"knn": "fusion_knn", "ridge": "fusion_head", "linear": "fusion_head",
+            "mean_knn": "fusion_mean_knn", "mean_ridge": "fusion_mean_head", "mean_linear": "fusion_mean_head"}
+    run_of: dict[str, str] = {}
+    for u in (x["id"] for x in site["units"]):
+        model, _, emb = u.partition("__")
+        if not emb:                                   # train_mean, best_single, upper_bound, ...
+            run_of[u] = model
+        elif model == "single":
+            run_of[u] = emb
+        elif model.startswith("ctrl_"):               # the control runs keep their own id
+            run_of[u] = u
+        else:                                         # fusion_<head>__<technique>
+            hits = [r for r in runs if r.startswith(f"fusion_{emb}_")
+                    and HEAD.get(r[len(f"fusion_{emb}_"):]) == model]
+            rep.add("s2 mapping", f"{u}: one run", len(hits), 1, ok=len(hits) == 1)
+            if len(hits) == 1:
+                run_of[u] = hits[0]
+    rep.add("s2 mapping", "every unit has a run", len(run_of), len(site["units"]), ok=len(run_of) == len(site["units"]))
+    rep.add("s2 mapping", "no two units share a run", len(set(run_of.values())), len(run_of),
+            ok=len(set(run_of.values())) == len(run_of))
+    missing = sorted(r for r in runs if r not in set(run_of.values()))
+    rep.add("s2 mapping", f"runs of the table not shown: {missing}", missing, [], ok=not missing)
+    rep.add("s2 mapping", "every run of a unit is in the table", sorted(set(run_of.values()) - runs), [],
+            ok=not (set(run_of.values()) - runs))
+
+    # ---- every value: mean and SD over the seeds of that run ----------------------------------------
+    cols = src["columns"]
+    i_set, i_line, i_metric, i_value = (cols.index(c) for c in ("set", "line", "metric", "value"))
+    src_metrics = [m["id"] if isinstance(m, dict) else m for m in src["metrics"]]
+    per: dict[tuple, list[float]] = defaultdict(list)
+    for r in src["rows"]:
+        per[(src["sets"][r[i_set]], src["lines"][r[i_line]], src_metrics[r[i_metric]])].append(float(r[i_value]))
+    units, lines = [u["id"] for u in site["units"]], site["lines"]
+    metrics, sets = [m["id"] for m in site["metrics"]], [s["id"] for s in site["sets"]]
+    seen = set()
+    for u, l, t, m, mean, sd, n in site["rows"]:
+        unit, line, metric = units[u], lines[l], metrics[m]
+        rep.add("s2 values", f"{unit} {line}: test set", sets[t], "all", ok=sets[t] == "all")
+        xs = per.get((run_of.get(unit), line, metric), [])
+        seen.add((unit, line, metric))
+        if not xs:
+            rep.add("s2 values", f"{unit} {line} {metric} missing in the table", mean, None, ok=False)
+            continue
+        rep.add("s2 values", f"{unit} {line} {metric} mean", mean, statistics.fmean(xs))
+        rep.add("s2 values", f"{unit} {line} {metric} sd", sd, statistics.stdev(xs) if len(xs) > 1 else None)
+        rep.add("s2 values", f"{unit} {line} {metric} seeds", n, len(xs), ok=n == len(xs))
+    for unit in units:                                 # nothing of a shown run is left out
+        for line in lines:
+            for metric in metrics:
+                if (run_of.get(unit), line, metric) in per and (unit, line, metric) not in seen:
+                    rep.add("s2 values", f"{unit} {line} {metric} is in the table but not on the site", None,
+                            statistics.fmean(per[(run_of[unit], line, metric)]), ok=False)
+
+    # ---- the cell lines and the folds ----------------------------------------------------------------
+    fold_ids = {str(f["fold"]) for g in ("single", "fusion") for by in settings[g].values()
+                for info in by.values() for f in info["folds"]}
+    seeds = {int(f["seed"]) for g in ("single", "fusion") for by in settings[g].values()
+             for info in by.values() for f in info["folds"]}
+    want = {"folds": len({i.partition("-")[2] for i in fold_ids}), "seeds": len(seeds)}
+    for sp in site["splits"]:
+        d = dataset["lines"][sp["line"]]
+        for f, v in (("n_knockdowns", d["n_knockdowns"]), ("n_cells", d["n_cells"]),
+                     ("n_control_cells", d["n_control_cells"]), ("n_panel_genes", d["n_panel_genes"]),
+                     ("n_eval_cells", d["evaluation"]["n_cells"])):
+            rep.add("s2 splits", f"{sp['line']} {f}", sp[f], v, ok=sp[f] == v)
+        for f, v in (*want.items(), ("fold_fits", want["folds"] * want["seeds"])):
+            rep.add("s2 splits", f"{sp['line']} {f}", sp[f], v, ok=sp[f] == v)
+        rep.add("s2 splits", f"{sp['line']} test set n", site["sets"][0]["n"][sp["line"]], d["n_knockdowns"],
+                ok=site["sets"][0]["n"][sp["line"]] == d["n_knockdowns"])
+
+    # ---- what each fold chose -------------------------------------------------------------------------
+    for c in site["choices"]["folds"]:
+        folds = settings[c["group"]][run_of.get(c["unit"], "")][c["line"]]["folds"]
+        rep.add("s2 choices", f"{c['unit']} {c['line']} fold fits", c["n_folds"], len(folds), ok=c["n_folds"] == len(folds))
+        rep.add("s2 choices", f"{c['unit']} {c['line']} heads", c["heads"],
+                sorted({str(f["head"]) for f in folds if f.get("head")}),
+                ok=c["heads"] == sorted({str(f["head"]) for f in folds if f.get("head")}))
+        params = [f["param"] if f.get("param") is not None else f.get("head_param") for f in folds]
+        params = [p for p in params if p is not None]
+        for f, v in (("param_min", min(params) if params else None), ("param_max", max(params) if params else None)):
+            rep.add("s2 choices", f"{c['unit']} {c['line']} {f}", c[f], v, ok=c[f] == v)
+
+    # ---- the automatic checks and the labels ------------------------------------------------------------
+    for row in site["checks"]["rows"]:
+        for line in lines:
+            want_n = settings["checks"][line][row["id"]]
+            rep.add("s2 checks", f"{row['id']} {line}", row["by_line"][line], want_n, ok=row["by_line"][line] == want_n)
+    for e in site["embeddings"]:
+        rid = (f"single__{e['id']}" if e["kind"] == "single" else
+               f"ctrl_concat_knn__{e['id']}" if e["kind"] == "ablation" else None)
+        r = reg.get(run_of.get(rid, "")) if rid else None
+        if r:
+            label = (r.get("short") or r["label"])
+            label = label[0].upper() + label[1:] if e["kind"] == "ablation" else label
+            rep.add("s2 labels", f"embedding {e['id']}", e["label"], label, ok=e["label"] == label)
+
+
 # ------------------------------------------------------------------------------------------ main
+
+
+def check_s2_umap(rep: Report, lines: list[str]):
+    """docs/data/s2/umap_<line>.json against docs/data/knockdowns/<line>.json.
+
+    The maps add two coordinates per knockdown and nothing else: every knockdown, its cells, the fold that
+    held it out in each split seed, every score and every fallback mark must be the value the per-knockdown
+    file already carries, in the same order. A map file that drifts from it - a reordered gene list, a stale
+    copy of the scores, a method pointed at the wrong run - shows up here.
+    """
+    for line in lines:
+        path = DOCS / "data" / "s2" / f"umap_{line}.json"
+        if not path.is_file():
+            rep.add("s2 umap", f"{line}: docs/data/s2/umap_{line}.json missing", None, None, ok=False)
+            continue
+        u = load(f"s2/umap_{line}.json")
+        kd = load(f"knockdowns/{line}.json")
+        perts = u["perts"]
+        rep.add("s2 umap: knockdowns", f"{line} genes in order", perts == kd["genes"], True,
+                ok=perts == kd["genes"])
+        rep.add("s2 umap: knockdowns", f"{line} cells", u["cells"] == kd["cells"], True,
+                ok=u["cells"] == kd["cells"])
+        for key in ("x", "y", "size"):
+            rep.add("s2 umap: knockdowns", f"{line} {key} length", len(u[key]), len(perts),
+                    ok=len(u[key]) == len(perts))
+
+        # the split: fold index per seed against the fold ids of the per-knockdown file
+        mine = [[] for _ in u["seeds"]]
+        for g in perts:
+            for si, seed in enumerate(u["seeds"]):
+                fid = next(f for f in kd["folds"][g] if f.startswith(f"s{seed}-f"))
+                mine[si].append(int(fid.split("-f")[1]))
+        for si, seed in enumerate(u["seeds"]):
+            rep.add("s2 umap: folds", f"{line} seed {seed} fold of every knockdown", u["folds"][si] == mine[si],
+                    True, ok=u["folds"][si] == mine[si])
+            sizes = sorted(mine[si].count(f) for f in range(u["n_folds"]))
+            rep.add("s2 umap: folds", f"{line} seed {seed} folds cover every knockdown",
+                    sum(sizes), len(perts), ok=sum(sizes) == len(perts))
+        share = sum(u["same_fold"][0]) / (len(perts) * u["n_neighbours"])
+        rep.add("s2 umap: folds", f"{line} mean same-fold share", u["summary"]["mean_same_fold_share"], share,
+                digits=5)
+        rep.add("s2 umap: folds", f"{line} chance same-fold share", u["summary"]["chance_same_fold_share"],
+                1 / u["n_folds"], digits=5)
+
+        # the colours: every score copied from the per-knockdown file, every fallback mark from its list
+        units = {x["id"]: x for x in load("s2/scores.json")["units"]}
+        for m in u["methods"]:
+            unit = units.get(m["unit"])
+            rep.add("s2 umap: labels", f"{line} {m['unit']} label", m["label"], unit and unit["label"],
+                    ok=bool(unit) and m["label"] == unit["label"])
+            vals = kd["values"].get(m["run"])
+            if vals is None:
+                rep.add("s2 umap: scores", f"{line} {m['run']}: not in knockdowns/{line}.json", None, None, ok=False)
+                continue
+            for mid, col in m["values"].items():
+                same = col == vals.get(mid)
+                rep.add("s2 umap: scores", f"{line} {m['run']} {mid} ({len(col)} knockdowns)", same, True, ok=same)
+                seeds = next((h["seeds"] for h in m["metrics"] if h["metric"] == mid), None)
+                stored = kd.get("seeds", {}).get(m["run"], {}).get(mid)
+                rep.add("s2 umap: scores", f"{line} {m['run']} {mid} seeds", seeds, stored, ok=seeds == stored)
+                scored = next((h["scored"] for h in m["metrics"] if h["metric"] == mid), None)
+                n = sum(v is not None for v in col)
+                rep.add("s2 umap: scores", f"{line} {m['run']} {mid} scored", scored, n, ok=scored == n)
+            fb = sorted(perts.index(g) for g in kd.get("fallback", {}).get(m["run"], {}))
+            rep.add("s2 umap: fallback", f"{line} {m['run']} ({len(fb)} knockdowns)", m["fallback"] == fb, True,
+                    ok=m["fallback"] == fb)
+
 
 def main() -> int:
     import yaml
@@ -785,6 +972,9 @@ def main() -> int:
         check_s1(rep, paths["s1_tidy"], paths["s1_dir"])
     else:
         print("check_data: S1 table not found (s1_tidy, s1_dir) - skipped")
+    print("check_data: S2 ...", flush=True)
+    check_s2(rep)
+    check_s2_umap(rep, lines)
     return rep.print()
 
 
