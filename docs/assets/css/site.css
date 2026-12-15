@@ -1422,6 +1422,11 @@ button.ui-legend-item:hover { background: var(--surface-2); color: var(--text); 
   z-index: 80;
   pointer-events: none;
 }
+/* `.zoom-chip` below sets `display`, which would beat the browser's own rule for [hidden]: without
+   this line hiding the chip leaves it frozen on the page where it last was. */
+.zoom-chip[hidden],
+.zoom-lens[hidden],
+.zoom-area[hidden] { display: none; }
 .zoom-chip {
   display: flex;
   align-items: center;
