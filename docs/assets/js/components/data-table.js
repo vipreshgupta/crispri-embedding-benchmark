@@ -437,7 +437,8 @@ registerComponent('data-table', {
             });
             td.append(exp);
           }
-          td.append(...[].concat(content === '' ? '—' : content));
+          // a render() may return [value, null] when there is no SD; append(null) would print "null"
+          td.append(...[].concat(content === '' ? '—' : content).filter((c) => c !== null && c !== undefined));
           if (cell) {
             // cells with their own entity (e.g. a score) open that instead of the row
             ui.bind(td, cell.entity, cell.tooltip);
