@@ -154,10 +154,34 @@ def wait_ready(page, timeout=60000):
     page.wait_for_function(READY, timeout=timeout)
 
 
+# The drawer slides in and out over a few hundred ms, which changes the width of the page column;
+# charts watch that width and rebuild their marks on every frame of the slide. Element handles taken
+# during it are stale a frame later, so wait for the width to stop moving before touching the page.
+SETTLED = """() => new Promise((done) => {
+  const el = document.querySelector('.page') || document.body;
+  let w = -1, same = 0, frames = 0;
+  const tick = () => {
+    const now = Math.round(el.getBoundingClientRect().width);
+    same = now === w ? same + 1 : 0;
+    w = now;
+    if (same >= 3 || ++frames > 90) return done(frames);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})"""
+
+
+def wait_settled(page):
+    """Wait until the page column has held the same width for three frames (at most ~1.5 s)."""
+    with contextlib.suppress(PwError):
+        page.evaluate(SETTLED)
+
+
 def close_drawer(page):
     if page.evaluate("() => !!window.atlas?.details?.isOpen?.() || !!document.querySelector('.drawer.is-open')"):
         page.evaluate("() => window.atlas.details.close()")
         page.wait_for_timeout(150)
+        wait_settled(page)
     page.evaluate("() => window.atlas?.tooltip?.hide?.()")
 
 
@@ -202,9 +226,16 @@ def test_block(page, block_el, btype: str, res: PageResult, label: str):
         page.mouse.move(point["x"], point["y"], steps=4)
     else:
         mark = None
-        for cand in body.query_selector_all(sel):
-            if cand.is_visible():
-                mark = cand
+        # one retry with fresh handles: a mark can be replaced between the query and the check
+        for attempt in range(2 if kind != "css-optional" else 1):
+            if attempt:
+                page.wait_for_timeout(250)
+                body = block_el.query_selector(".block-body") or block_el
+            for cand in body.query_selector_all(sel):
+                if cand.is_visible():
+                    mark = cand
+                    break
+            if mark is not None:
                 break
         if mark is None:
             if kind != "css-optional":
@@ -591,18 +622,18 @@ def test_s2(page, base: str) -> PageResult:
         want_dp = value("single__string_functional", "k562", "delta_pearson")
         res.check(after == f"{want_dp:.3f}", f"metric picker: STRING K562 Delta Pearson shows {after!r}, expected {want_dp:.3f}")
 
-        # fusion: one column group per head, a blank cell where the run does not exist
-        page.goto(f"{base}?n=s2#/s2/fusion", wait_until="domcontentloaded")
+        # techniques: one column group per head, a blank cell where the run does not exist
+        page.goto(f"{base}?n=s2#/s2/techniques", wait_until="domcontentloaded")
         wait_ready(page)
         page.wait_for_selector(".bm.s1-emb")
-        heads = s1_blocks("s2", "fusion", "s1-heatmap")[0]["models"]
+        heads = s1_blocks("s2", "techniques", "s1-heatmap")[0]["models"]
         n_tech = len([e for e in raw["embeddings"] if e["kind"] == "fusion"])
         fcells = page.evaluate("([sel, k]) => document.querySelectorAll(sel)[k].querySelectorAll(\"tr[data-emb] td.bm-v:not(.s1-mean)\").length", [".bm.s1-emb", 0])
         res.check(fcells == n_tech * len(heads) * len(lines),
-                  f"fusion: {fcells} line cells, expected {n_tech * len(heads) * len(lines)}")
+                  f"techniques: {fcells} line cells, expected {n_tech * len(heads) * len(lines)}")
         got = page.evaluate("() => document.querySelectorAll('.bm.s1-emb')[0].querySelector(\"tr[data-emb='attention'] td.bm-v[data-zc='fusion_knn-k562']\")?.innerText.trim()")
         res.check(got == f"{value('fusion_knn__attention', 'k562', 'pds_cosine'):.3f}",
-                  f"fusion: attention · kNN K562 PDS shows {got!r}")
+                  f"techniques: attention · kNN K562 PDS shows {got!r}")
 
         # UMAPs: every knockdown of the line is on the map; the method and metric pickers split the points
         # into scored / not covered by the embedding / not scored, and the fold map into the three folds
