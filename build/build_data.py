@@ -70,6 +70,13 @@ SOURCES: list[tuple[str, bool, list[str], str]] = [
      "settings, the splits and the checks"),
     ("s1_umap", True, ["s1/umap_*.json"],
      "S1 UMAPs: the same knockdown in four lines, and measured vs predicted changes in each held-out line"),
+    # S2: unseen knockdown, seen cell line - the site's original benchmark, reshaped for the S1 blocks
+    ("s2", False, ["s2/scores.json"],
+     "S2 (unseen knockdown, seen line): every run per line and metric, the chosen heads and the splits, in the "
+     "shape the S1 blocks read"),
+    ("s2_umap", True, ["s2/umap_*.json"],
+     "S2 UMAPs: every knockdown of a line by its measured change, with the outer folds that held it out and "
+     "each method's score on it"),
 ]
 MANIFEST = "manifest.json"
 

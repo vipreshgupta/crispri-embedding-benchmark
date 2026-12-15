@@ -331,6 +331,8 @@ def build() -> Path:
                         "control": e in CONTROL_EMBS, "description": EMB_INFO[e][2]} for e, lab in EMB_LABEL.items()],
         "units": unit_list,
         "overview": overview,
+        "references": ["train_mean", "copy"],
+        "compare_model": "emb",
         "rows": rows,
         "row_fields": ["unit", "line", "set", "metric", "mean", "sd", "n_seeds"],
         "choices": choices,
