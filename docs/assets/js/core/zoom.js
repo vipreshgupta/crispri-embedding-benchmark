@@ -170,6 +170,7 @@ export function createZoom(ctx) {
 
     const api = {
       clear,
+      owns: (node) => tbl.contains(node),
       destroy() {
         clear();
         tbl.removeEventListener('pointerover', onOver);
@@ -511,6 +512,14 @@ export function createZoom(ctx) {
   // the enlarged cell follows its cell when the page or a table scrolls
   window.addEventListener('scroll', () => { if (chipFor) placeChip(); }, { passive: true, capture: true });
   window.addEventListener('resize', () => { if (chipFor) placeChip(); hideLens(); }, { passive: true });
+  // An enlarged cell shown by keyboard focus (e.g. focus given back to the cell when its details panel
+  // closes) gets no pointerleave if the mouse is elsewhere, and a table redrawn under the pointer gets none
+  // either: the first mouse move outside the active table clears it. Leaving the window clears it too.
+  document.addEventListener('pointermove', (e) => {
+    if (!activeTable || (e.pointerType && e.pointerType !== 'mouse')) return;
+    if (!activeTable.owns(e.target)) activeTable.clear();
+  }, { passive: true });
+  window.addEventListener('blur', () => { if (activeTable) activeTable.clear(); });
 
   return { table, lens, hide: () => { hideChip(); hideLens(); } };
 }
