@@ -6,6 +6,10 @@
  *       above the table, and highlights its row and column (the other cells fade). The cells and the
  *       header cells of one column share a `data-zc` attribute (any column key); the row is the cell's
  *       <tr>. Cells with .is-empty or .is-na are not enlarged. Call once per table; nothing else to do.
+ *       While the enlarged cell is shown it is checked on every frame, without relying on scroll or hover
+ *       events (browsers do not always send them): it follows its cell, moves to the cell now under the
+ *       mouse, and closes when its cell is gone, off screen, no longer under the mouse (or, if the keyboard
+ *       showed it, no longer focused).
  *
  *   ctx.zoom.lens(gd, {magnification, label, selected})
  *       Plotly scatter plots (scatter or scattergl). A round magnifier above the pointer shows the
@@ -35,6 +39,7 @@ export function createZoom(ctx) {
 
   let chip = null;
   let chipFor = null; // {td, scale} of the cell the chip shows
+  let chipBox = ''; // the last size and position written to the chip
 
   function chipEl() {
     if (!chip || !chip.isConnected) {
@@ -70,6 +75,9 @@ export function createZoom(ctx) {
     const H = Math.max(h * scale, h + 16);
     const left = clamp(x + w / 2 - W / 2, 4, window.innerWidth - W - 4);
     const top = clamp(y + h / 2 - H / 2, 4, window.innerHeight - H - 4);
+    const box = `${W}|${H}|${Math.round(left)}|${Math.round(top)}`;
+    if (box === chipBox) return;
+    chipBox = box;
     c.style.width = `${W}px`;
     c.style.height = `${H}px`;
     c.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
@@ -88,7 +96,9 @@ export function createZoom(ctx) {
     c.style.fontSize = `${Math.round((parseFloat(cs.fontSize) || 12) * Math.min(scale, 1.7) * 10) / 10}px`;
     const fresh = c.hidden;
     chipFor = { td, scale };
+    chipBox = '';
     placeChip();
+    startWatch();
     if (fresh) {
       c.classList.remove('is-in');
       c.hidden = false;
@@ -99,12 +109,30 @@ export function createZoom(ctx) {
 
   function hideChip() {
     chipFor = null;
+    chipBox = '';
+    stopWatch();
     if (chip) chip.hidden = true;
+  }
+
+  // the frame-by-frame check of the shown enlarged cell (see the header)
+  let watchId = 0;
+  function watch() {
+    watchId = 0;
+    if (!activeTable || !chipFor) return;
+    activeTable.recheck();
+    if (activeTable && chipFor && !watchId) watchId = requestAnimationFrame(watch);
+  }
+  function startWatch() {
+    if (!watchId) watchId = requestAnimationFrame(watch);
+  }
+  function stopWatch() {
+    if (watchId) cancelAnimationFrame(watchId);
+    watchId = 0;
   }
 
   // one table is active at a time
   let activeTable = null;
-  let lastPointer = null; // the mouse's last position (viewport), for the check after a scroll
+  let lastPointer = null; // the mouse's last position (viewport), for the frame-by-frame check
 
   function table(tbl, { cells = 'td', scale = 1.6 } = {}) {
     if (!tbl) return null;
@@ -155,6 +183,7 @@ export function createZoom(ctx) {
 
     const onOver = (e) => {
       if ((e.pointerType && e.pointerType !== 'mouse') || !canHover()) return;
+      lastPointer = { x: e.clientX, y: e.clientY };
       const td = e.target.closest?.(cells);
       if (zoomable(td)) activate(td);
       else clear();
@@ -174,9 +203,9 @@ export function createZoom(ctx) {
     const api = {
       clear,
       owns: (node) => tbl.contains(node),
-      /** After a scroll: the cell left the screen -> clear; shown by the mouse and the mouse is now over
-       *  another cell (or none) -> follow it (or clear), as a browser that sends no hover events while
-       *  scrolling would leave it. Otherwise the enlarged cell follows its cell. */
+      /** The frame-by-frame check (also run on scroll and resize): its cell gone or off screen -> close;
+       *  shown by the mouse and another cell (or none) is now under the mouse -> follow it (or close);
+       *  shown by the keyboard and the cell lost the focus -> close; otherwise follow the cell. */
       recheck() {
         if (!active) return;
         const r = active.getBoundingClientRect();
@@ -184,14 +213,19 @@ export function createZoom(ctx) {
           clear();
           return;
         }
-        if (via === 'pointer' && lastPointer) {
-          const hit = document.elementFromPoint(lastPointer.x, lastPointer.y);
-          const td = hit && hit.closest ? hit.closest(cells) : null;
-          if (td !== active) {
-            if (zoomable(td)) activate(td);
-            else clear();
-            return;
+        if (via === 'pointer') {
+          if (lastPointer) {
+            const hit = document.elementFromPoint(lastPointer.x, lastPointer.y);
+            const td = hit && hit.closest ? hit.closest(cells) : null;
+            if (td !== active) {
+              if (zoomable(td)) activate(td);
+              else clear();
+              return;
+            }
           }
+        } else if (!active.contains(document.activeElement)) {
+          clear();
+          return;
         }
         placeChip();
       },
@@ -549,6 +583,8 @@ export function createZoom(ctx) {
     if (!activeTable.owns(e.target)) activeTable.clear();
   }, { passive: true });
   window.addEventListener('blur', () => { if (activeTable) activeTable.clear(); });
+  document.addEventListener('pointerout', (e) => { if (!e.relatedTarget && activeTable) activeTable.clear(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && activeTable) activeTable.clear(); });
 
   return { table, lens, hide: () => { hideChip(); hideLens(); } };
 }
