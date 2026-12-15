@@ -1759,7 +1759,12 @@ button.ui-legend-item:hover { background: var(--surface-2); color: var(--text); 
     bottom: 0;
     z-index: 65;
     width: min(320px, 86vw);
-    height: auto;
+    /* the base rule's align-self:start would size the drawer to its content, so the long
+       sections (S2 onwards) fall below the fold with nothing to scroll. Pin it to the viewport. */
+    align-self: stretch;
+    height: 100vh;
+    height: 100dvh;
+    overscroll-behavior: contain;
     padding: 0 14px 32px;
     border-right: 1px solid var(--border);
     background: var(--surface);
